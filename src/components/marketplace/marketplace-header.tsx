@@ -48,6 +48,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
   const [authOpen, setAuthOpen] = useState(false);
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [fotoUsuario, setFotoUsuario] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const categoryMenuOpen = Boolean(categoryAnchor);
 
   const closeCategoryMenu = () => setCategoryAnchor(null);
@@ -58,10 +59,11 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
 
     let active = true;
     let profileRequest = 0;
-    let currentUser: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
-    const definirUsuario = (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+    let currentUser: { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } | null = null;
+    const definirUsuario = (user: { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } | null) => {
       currentUser = user;
       const request = ++profileRequest;
+      setIsAdmin(user?.app_metadata?.tipo_perfil === "admin");
       const metadataName = user?.user_metadata?.nome ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name;
       const userName = typeof metadataName === "string" ? metadataName : user?.email?.split("@")[0];
       setNomeUsuario(userName?.split(" ")[0] ?? null);
@@ -138,6 +140,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
           <Box component="nav" aria-label="Navegação principal" sx={{ display: "flex", flexDirection: "row", alignItems: "center", gap: { xs: .4, sm: 1.2, md: 2 }, minWidth: 0, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
             <Button onClick={(event) => setCategoryAnchor(categoryMenuOpen ? null : event.currentTarget)} aria-haspopup="true" aria-expanded={categoryMenuOpen} size="small" color="inherit" startIcon={<AppsRounded fontSize="small" />} endIcon={<ExpandMoreRounded fontSize="small" sx={{ transition: "transform .18s", transform: categoryMenuOpen ? "rotate(180deg)" : "none" }} />} sx={{ flexShrink: 0, fontWeight: 750, px: { xs: .7, sm: 1.2 }, color: categoryMenuOpen ? "primary.main" : "text.primary" }}>Categorias</Button>
             <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Produtos</Button>
+            {isAdmin && <Button component={Link} href="/admin" size="small" color="primary" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 }, fontWeight: 800 }}>Admin</Button>}
             <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Ofertas</Button>
             <Button component={Link} href="/#encomendas" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Personalizados</Button>
           </Box>

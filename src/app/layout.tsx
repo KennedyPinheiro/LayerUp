@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { ThemeModeProvider } from "@/components/theme/theme-mode-provider";
 import { CartProvider } from "@/components/marketplace/cart-provider";
+import { FavoritesProvider } from "@/components/marketplace/favorites-provider";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import "./globals.css";
 
@@ -31,7 +32,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <ThemeModeProvider>
             <ToastProvider>
-              <CartProvider>{children}</CartProvider>
+              <FavoritesProvider>
+                <CartProvider>{children}</CartProvider>
+              </FavoritesProvider>
             </ToastProvider>
           </ThemeModeProvider>
         </AppRouterCacheProvider>

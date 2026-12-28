@@ -4,9 +4,9 @@ This directory holds the local configuration for the Supabase project and its da
 
 ## Banco LayerUp
 
-The initial schema migration is `migrations/20261228000000_layerup_marketplace.sql`. It creates Portuguese tables for profiles, products, reviews, orders, order items and custom orders. RLS policies make visible products and reviews public, restrict customer records to their owner, and reserve management actions for a session with the trusted `app_metadata.tipo_perfil = vendedor` claim. `migrations/20261228010000_checkout_favorites_custom_delivery.sql` adds favorites, delivery preference for custom requests, and the protected checkout function used to create orders and reserve stock. `migrations/20261228020000_perfis_automaticos.sql` creates a `perfis` row for each new Auth user and backfills existing accounts. `migrations/20261228030000_foto_perfil.sql` adds the profile photo path and a private Storage bucket with per-user file policies.
+The initial schema migration is `migrations/20261228000000_layerup_marketplace.sql`. It creates Portuguese tables for profiles, products, reviews, orders, order items and custom orders. RLS policies make visible products and reviews public, restrict customer records to their owner, and reserve management actions for trusted roles in `app_metadata`. `migrations/20261228010000_checkout_favorites_custom_delivery.sql` adds favorites, delivery preference for custom requests, and protected checkout. `migrations/20261228020000_perfis_automaticos.sql` creates a `perfis` row for each new Auth user and backfills existing accounts. `migrations/20261228030000_foto_perfil.sql` adds the profile photo path and a private Storage bucket with per-user file policies. `migrations/20261228040000_admin_vendedores_loja_unica.sql` adds Admin authorization and shared seller access to the single store catalog, orders, and custom requests. `migrations/20261228050000_forma_pagamento_pedido.sql` stores the buyer's intended in-person payment method and exposes it to the store team.
 
-Assign this claim only to the principal seller account through a trusted administrative process. Do not set it in the public signup form or in `user_metadata`. After changing `app_metadata`, sign the seller in again so the session token contains the updated claim.
+The trusted roles are stored in `app_metadata.tipo_perfil`: `admin` for the seeded administrator and `vendedor` for accounts authorized by that Admin. Never set either role in the public signup form or in `user_metadata`. After a role change, the user should sign in again so the session token contains the updated claim.
 
 ## Aplicar a migração ao projeto remoto
 
@@ -37,7 +37,7 @@ Para habilitar a aplicação Next.js, copie `.env.example` para `.env.local` e c
 
 O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos de usuários autenticados e histórico de pedidos também usam as tabelas remotas. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços, cores e estoque no banco e registra o pedido. Preferências locais antigas ainda servem de fallback/migração para favoritos e dados de demonstração.
 
-Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; `20261228000000`, `20261228010000`, `20261228020000` e `20261228030000` devem aparecer como aplicadas. O status local e remoto precisa coincidir.
+Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; as versões `20261228000000` até `20261228050000` devem aparecer como aplicadas. O status local e remoto precisa coincidir.
 
 Baileys também não está configurado. O envio requer um serviço Node.js persistente, sessão pareada do WhatsApp do vendedor e segredos mantidos no servidor.
 
@@ -45,9 +45,13 @@ Run `npx supabase --help` to see the available CLI commands, or read the [local 
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
 
-## Conta principal da loja
+## Admin e vendedores
 
-O painel `/painel-vendedor` aparece somente para uma sessão cujo `app_metadata` contenha `{"tipo_perfil":"vendedor"}`. Configure esse campo na conta principal por um processo administrativo confiável; não atribua o papel pelo formulário público de cadastro nem por `user_metadata`. Depois da alteração, encerre e inicie a sessão para receber um token atualizado. A função `layerup_vendedor_principal_id()` encontra essa conta para associar novos pedidos e encomendas.
+O Admin é um usuário Supabase Auth com `app_metadata.tipo_perfil = admin`. Para inicializá-lo, crie e confirme a conta pelo LayerUp, configure `SUPABASE_SERVICE_ROLE_KEY` e `LAYERUP_ADMIN_EMAIL` no `.env.local` ignorado pelo Git, então rode `npm run seed:admin`. A conta indicada pelo e-mail precisa já existir. Depois, saia e entre novamente para o token receber o papel.
+
+O Admin usa `/minha-conta` como comprador, `/painel-vendedor` para o próprio catálogo e `/admin` para conceder ou remover acesso pelo e-mail. A rota administrativa valida a sessão e o papel antes de usar a chave de servidor. Nunca coloque essa chave em `NEXT_PUBLIC_*`, no navegador ou no Git. Contas autorizadas devem existir no Supabase Auth antes de serem promovidas. Ao conceder/remover acesso, a pessoa precisa iniciar uma nova sessão para atualizar o token.
+
+LayerUp é uma única loja. Todos os vendedores autorizados operam o mesmo catálogo, estoque, pedidos, avaliações e solicitações personalizadas. O checkout cria um único pedido e a encomenda personalizada vai para a equipe da loja, sem seleção de loja ou vendedor pelo comprador. Remover o acesso de uma conta não apaga nem oculta os produtos cadastrados por ela; outro vendedor autorizado pode continuar gerenciando o catálogo compartilhado.
 
 ## Notificações de encomendas
 

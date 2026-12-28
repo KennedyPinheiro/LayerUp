@@ -8,6 +8,7 @@ import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Dialog from "@mui/material/Dialog";
@@ -22,7 +23,7 @@ import Typography from "@mui/material/Typography";
 import MarketplaceHeader from "./marketplace-header";
 import MarketplaceFooter from "./marketplace-footer";
 import CartItemCard from "./cart-item-card";
-import { useCart } from "./cart-provider";
+import { useCart, type CartEntry } from "./cart-provider";
 import { produtos } from "@/lib/products";
 import ScrollReveal from "@/components/ui/scroll-reveal";
 import AuthDialog from "./auth-dialog";
@@ -30,16 +31,20 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 import { useToast } from "@/components/ui/toast-provider";
 
-const moeda = (valor: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+const moeda = (valor: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+const chaveItem = (item: Pick<CartEntry, "productId" | "color">) => `${item.productId}::${item.color ?? ""}`;
 
 export default function CartView() {
-  const { items, itemCount, setQuantity, removeItem, clearCart } = useCart();
+  const { items, itemCount, setQuantity, removeItem } = useCart();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
+  const [itemsToRemove, setItemsToRemove] = useState<CartEntry[]>([]);
   const [formaEntrega, setFormaEntrega] = useState("combinar");
+  const [formaPagamento, setFormaPagamento] = useState("a_combinar");
   const [busca, setBusca] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
   const [catalogo, setCatalogo] = useState(produtos);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -53,7 +58,7 @@ export default function CartView() {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       void supabase.from("produtos").select("*").eq("visivel", true).then(({ data, error }) => {
-        if (active && !error && data?.length) setCatalogo(data.map((row: ProdutoBanco) => mapearProdutoBanco(row)));
+        if (active && !error) setCatalogo((data ?? []).map((row: ProdutoBanco) => mapearProdutoBanco(row)));
       });
     }
     return () => { active = false; };
@@ -61,12 +66,52 @@ export default function CartView() {
 
   const linhas = useMemo(() => items.flatMap((item) => {
     const produto = catalogo.find((candidate) => candidate.id === item.productId);
-    return produto ? [{ ...item, produto }] : [];
+    return produto ? [{ ...item, produto, key: chaveItem(item), preco: produto.precoDesconto ?? produto.preco }] : [];
   }), [items, catalogo]);
-  const subtotal = linhas.reduce((total, item) => total + (item.produto.precoDesconto ?? item.produto.preco) * item.quantity, 0);
-  const economia = linhas.reduce((total, item) => total + ((item.produto.preco - (item.produto.precoDesconto ?? item.produto.preco)) * item.quantity), 0);
+  const keysSignature = linhas.map((item) => item.key).join("|");
+  useEffect(() => {
+    setSelectedKeys(new Set(linhas.map((item) => item.key)));
+    // Reset selection only when cart rows are added or removed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keysSignature]);
+
+  const selectedLines = linhas.filter((item) => selectedKeys.has(item.key));
+  const subtotal = selectedLines.reduce((total, item) => total + item.preco * item.quantity, 0);
+  const itemSavings = selectedLines.reduce((total, item) => total + ((item.produto.preco - item.preco) * item.quantity), 0);
+  const allSelected = linhas.length > 0 && selectedLines.length === linhas.length;
+  const someSelected = selectedLines.length > 0 && selectedLines.length < linhas.length;
+
+  const askToRemove = (entries: CartEntry[]) => {
+    if (!entries.length) return;
+    setItemsToRemove(entries);
+    setRemoveDialogOpen(true);
+  };
+
+  const confirmRemoval = () => {
+    for (const item of itemsToRemove) removeItem(item.productId, item.color);
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      itemsToRemove.forEach((item) => next.delete(chaveItem(item)));
+      return next;
+    });
+    showToast("success", itemsToRemove.length === 1 ? "Produto removido do carrinho." : `${itemsToRemove.length} itens removidos do carrinho.`);
+    setItemsToRemove([]);
+    setRemoveDialogOpen(false);
+  };
+
+  const alterarQuantidade = (item: CartEntry, quantidade: number) => {
+    if (quantidade <= 0) {
+      askToRemove([item]);
+      return;
+    }
+    setQuantity(item.productId, quantidade, item.color);
+  };
 
   const revisarPedido = async () => {
+    if (!selectedLines.length) {
+      showToast("error", "Selecione pelo menos um produto para continuar.");
+      return;
+    }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       showToast("error", "Não foi possível conectar ao Supabase.");
@@ -80,15 +125,17 @@ export default function CartView() {
     }
     const { error } = await supabase.rpc("criar_pedido", {
       p_forma_entrega: formaEntrega,
-      p_itens: linhas.map((item) => ({ productId: item.productId, quantity: item.quantity, color: item.color ?? "" })),
+      p_itens: selectedLines.map((item) => ({ productId: item.productId, quantity: item.quantity, color: item.color ?? "" })),
+      p_forma_pagamento: formaPagamento,
     });
     if (error) {
       showToast("error", `Não foi possível registrar o pedido: ${error.message}`);
       return;
     }
-    clearCart();
+    selectedLines.forEach((item) => removeItem(item.productId, item.color));
+    setSelectedKeys(new Set());
     setCheckoutOpen(false);
-    showToast("success", "Pedido registrado. O vendedor combinará os próximos passos com você.");
+    showToast("success", "Pedido registrado. A forma de pagamento escolhida foi informada à equipe da loja.");
   };
 
   return (
@@ -97,43 +144,44 @@ export default function CartView() {
       <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 2.5, sm: 4 }, pb: { xs: 4, sm: 5 } }}>
         <Button component={Link} href="/#catalogo" startIcon={<ArrowBackRounded />} color="inherit" sx={{ mb: 2, px: 0, minHeight: 36 }}>Continuar comprando</Button>
         <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "flex-end" }, gap: 1.5, mb: 3 }}>
-          <Box>
-            <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>Sua seleção</Typography>
-            <Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.65rem" }, fontWeight: 820, letterSpacing: "-.055em", lineHeight: 1.1 }}>Carrinho</Typography>
-          </Box>
+          <Box><Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>Sua seleção</Typography><Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.65rem" }, fontWeight: 820, letterSpacing: "-.055em", lineHeight: 1.1 }}>Carrinho</Typography></Box>
           {itemCount > 0 && <Chip icon={<ShoppingBagOutlined />} label={`${itemCount} ${itemCount === 1 ? "item" : "itens"}`} variant="outlined" sx={{ borderColor: "divider", fontWeight: 700 }} />}
         </Stack>
 
         {linhas.length === 0 ? (
           <Paper variant="outlined" sx={{ py: { xs: 6, sm: 9 }, px: 2, borderRadius: 4, textAlign: "center", borderStyle: "dashed" }}>
             <Box sx={{ width: 58, height: 58, display: "grid", placeItems: "center", mx: "auto", borderRadius: 3, bgcolor: "secondary.main", color: "primary.main" }}><ShoppingBagOutlined sx={{ fontSize: 28 }} /></Box>
-            <Typography variant="h5" sx={{ mt: 2, fontWeight: 800 }}>Seu carrinho está vazio</Typography>
-            <Typography color="text.secondary" sx={{ mt: .7 }}>Explore a loja e encontre uma peça para levar com você.</Typography>
+            <Typography variant="h5" sx={{ mt: 2, fontWeight: 800 }}>Seu carrinho está vazio</Typography><Typography color="text.secondary" sx={{ mt: .7 }}>Explore a loja e encontre uma peça para levar com você.</Typography>
             <Button component={Link} href="/#catalogo" variant="contained" endIcon={<ArrowForwardRounded />} sx={{ mt: 2.5, borderRadius: 3 }}>Ver produtos</Button>
           </Paper>
         ) : (
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 360px" }, alignItems: "start", gap: { xs: 2, sm: 3 } }}>
             <ScrollReveal>
-              <Stack spacing={1.5} className="layerup-stagger">
-                {linhas.map((item) => <CartItemCard key={`${item.productId}-${item.color ?? ""}`} produto={item.produto} quantidade={item.quantity} cor={item.color} onQuantidadeChange={(quantity) => setQuantity(item.productId, quantity, item.color)} onRemover={() => removeItem(item.productId, item.color)} />)}
+              <Stack spacing={1.5}>
+                <Paper variant="outlined" sx={{ px: { xs: 1.2, sm: 2 }, py: 1, borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
+                  <Stack direction="row" sx={{ alignItems: "center", minWidth: 0 }}>
+                    <Checkbox checked={allSelected} indeterminate={someSelected} onChange={(event) => setSelectedKeys(event.target.checked ? new Set(linhas.map((item) => item.key)) : new Set())} slotProps={{ input: { "aria-label": "Selecionar todos os produtos" } }} />
+                    <Typography variant="body2" fontWeight={700}>{selectedLines.length} de {linhas.length} produtos selecionados</Typography>
+                  </Stack>
+                  <Button size="small" color="inherit" disabled={!selectedLines.length} onClick={() => askToRemove(selectedLines)} sx={{ borderRadius: 2.5, color: "text.secondary" }}>Remover selecionados</Button>
+                </Paper>
+                {linhas.map((item) => <CartItemCard key={item.key} produto={item.produto} quantidade={item.quantity} cor={item.color} selecionado={selectedKeys.has(item.key)} onSelecionar={(checked) => setSelectedKeys((current) => { const next = new Set(current); checked ? next.add(item.key) : next.delete(item.key); return next; })} onQuantidadeChange={(quantity) => alterarQuantidade(item, quantity)} onRemover={() => askToRemove([item])} />)}
               </Stack>
             </ScrollReveal>
 
             <ScrollReveal>
               <Paper variant="outlined" sx={{ p: { xs: 2.2, sm: 2.6 }, borderRadius: 4, position: { lg: "sticky" }, top: { lg: 150 } }}>
-                <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-.03em" }}>Resumo do pedido</Typography>
-                <Stack spacing={1.5} sx={{ mt: 2.2 }}>
-                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Produtos ({itemCount})</Typography><Typography variant="body2" fontWeight={650}>{moeda(subtotal + economia)}</Typography></Stack>
-                  {economia > 0 && <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="success.main">Descontos</Typography><Typography variant="body2" color="success.main" fontWeight={700}>−{moeda(economia)}</Typography></Stack>}
+                <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-.03em" }}>Resumo da seleção</Typography>
+                <Stack spacing={1.35} sx={{ mt: 2 }}>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Produtos selecionados</Typography><Typography variant="body2" fontWeight={650}>{selectedLines.reduce((sum, item) => sum + item.quantity, 0)}</Typography></Stack>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Subtotal</Typography><Typography variant="body2" fontWeight={650}>{moeda(subtotal + itemSavings)}</Typography></Stack>
+                  {itemSavings > 0 && <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="success.main">Descontos</Typography><Typography variant="body2" color="success.main" fontWeight={700}>−{moeda(itemSavings)}</Typography></Stack>}
                   <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Retirada ou entrega</Typography><Typography variant="body2" color="text.secondary">A combinar</Typography></Stack>
                 </Stack>
                 <Box sx={{ borderTop: 1, borderColor: "divider", my: 2.2 }} />
                 <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}><Typography variant="subtitle1" fontWeight={750}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.04em" }}>{moeda(subtotal)}</Typography></Stack>
-                <Button fullWidth variant="contained" size="large" endIcon={<ArrowForwardRounded />} onClick={() => setCheckoutOpen(true)} sx={{ mt: 2.3, borderRadius: 3, minHeight: 48 }}>Continuar com o pedido</Button>
-                <Stack direction="row" spacing={1} sx={{ mt: 1.6, alignItems: "flex-start", p: 1.4, borderRadius: 2.5, bgcolor: "action.hover" }}>
-                  <LocalShippingOutlined sx={{ fontSize: 18, color: "primary.main", mt: .1 }} />
-                  <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>Pagamento presencial no momento da retirada ou entrega combinada com o vendedor.</Typography>
-                </Stack>
+                <Button fullWidth variant="contained" size="large" endIcon={<ArrowForwardRounded />} disabled={!selectedLines.length} onClick={() => setCheckoutOpen(true)} sx={{ mt: 2.3, borderRadius: 3, minHeight: 48 }}>Revisar compra</Button>
+                <Stack direction="row" spacing={1} sx={{ mt: 1.6, alignItems: "flex-start", p: 1.4, borderRadius: 2.5, bgcolor: "action.hover" }}><LocalShippingOutlined sx={{ fontSize: 18, color: "primary.main", mt: .1 }} /><Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>O pagamento é presencial na retirada ou entrega. Você pode informar ao vendedor como pretende pagar.</Typography></Stack>
               </Paper>
             </ScrollReveal>
           </Box>
@@ -141,21 +189,37 @@ export default function CartView() {
       </Container>
       <MarketplaceFooter />
 
-      <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>Como prefere receber?</DialogTitle>
+      <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 800 }}>Confirme seu pedido</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>O vendedor confirma a disponibilidade e combina o pagamento presencial com você.</Typography>
-          <TextField select fullWidth label="Retirada ou entrega" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}>
-            <MenuItem value="combinar">Quero combinar com o vendedor</MenuItem>
-            <MenuItem value="retirada">Retirada presencial</MenuItem>
-            <MenuItem value="entrega">Entrega a combinar</MenuItem>
-          </TextField>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Confira os itens e valores. A forma de pagamento será informada à equipe e combinada presencialmente.</Typography>
+          <Stack spacing={1} sx={{ mb: 2 }}>
+            {selectedLines.map((item) => <Paper key={item.key} variant="outlined" sx={{ p: 1.5, borderRadius: 2.5 }}>
+              <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1.5, alignItems: "flex-start" }}>
+                <Box sx={{ minWidth: 0 }}><Typography variant="body2" fontWeight={750}>{item.produto.nome}</Typography>{item.color && <Typography variant="caption" color="text.secondary">Cor: {item.color} · </Typography>}<Typography variant="caption" color="text.secondary">{item.quantity} × {moeda(item.preco)}</Typography></Box>
+                <Typography variant="body2" fontWeight={800} sx={{ flexShrink: 0 }}>{moeda(item.preco * item.quantity)}</Typography>
+              </Stack>
+            </Paper>)}
+          </Stack>
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", borderTop: 1, borderColor: "divider", pt: 1.5, mb: 2 }}><Typography variant="subtitle1" fontWeight={750}>Total</Typography><Typography variant="h5" fontWeight={850}>{moeda(subtotal)}</Typography></Stack>
+          <Stack spacing={1.5}>
+            <TextField select fullWidth label="Retirada ou entrega" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}>
+              <MenuItem value="combinar">Quero combinar com a loja</MenuItem><MenuItem value="retirada">Retirada presencial</MenuItem><MenuItem value="entrega">Entrega a combinar</MenuItem>
+            </TextField>
+            <TextField select fullWidth label="Como pretende pagar presencialmente?" value={formaPagamento} onChange={(event) => setFormaPagamento(event.target.value)}>
+              <MenuItem value="a_combinar">Ainda vou combinar</MenuItem><MenuItem value="pix">Pix</MenuItem><MenuItem value="dinheiro">Dinheiro</MenuItem><MenuItem value="cartao_debito">Cartão de débito</MenuItem><MenuItem value="cartao_credito">Cartão de crédito</MenuItem>
+            </TextField>
+          </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setCheckoutOpen(false)} color="inherit">Voltar ao carrinho</Button>
-          <Button variant="contained" onClick={revisarPedido}>Revisar pedido</Button>
-        </DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setCheckoutOpen(false)} color="inherit">Voltar ao carrinho</Button><Button variant="contained" onClick={revisarPedido}>Confirmar pedido</Button></DialogActions>
       </Dialog>
+
+      <Dialog open={removeDialogOpen} onClose={() => setRemoveDialogOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 800 }}>{itemsToRemove.length > 1 ? "Remover produtos selecionados?" : "Remover produto do carrinho?"}</DialogTitle>
+        <DialogContent><Typography variant="body2" color="text.secondary">{itemsToRemove.length > 1 ? `Você vai remover ${itemsToRemove.length} itens selecionados do carrinho.` : `A quantidade de ${linhas.find((item) => item.key === chaveItem(itemsToRemove[0] ?? { productId: -1 }))?.produto.nome ?? "este produto"} chegará a zero e será removida do carrinho.`}</Typography></DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setRemoveDialogOpen(false)} color="inherit">Manter no carrinho</Button><Button variant="contained" color="error" onClick={confirmRemoval}>Remover</Button></DialogActions>
+      </Dialog>
+
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void revisarPedido(); }} description="Entre ou crie sua conta para registrar e acompanhar este pedido." />
     </Box>
   );

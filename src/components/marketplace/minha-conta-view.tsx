@@ -34,11 +34,12 @@ import { useToast } from "@/components/ui/toast-provider";
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
 type ProfileUser = { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
-type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; itens: Array<{ productId: number; quantity: number; color?: string; nomeProduto?: string; precoUnitario?: number }> };
+type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; pagamento?: string; itens: Array<{ productId: number; quantity: number; color?: string; nomeProduto?: string; precoUnitario?: number }> };
 
 const FAVORITES_KEY = "layerup-favoritos";
 const REVIEWS_KEY = "layerup-avaliacoes";
 const ORDERS_KEY = "layerup-pedidos";
+const paymentLabels: Record<string, string> = { a_combinar: "A combinar", presencial: "Presencial", pix: "Pix", dinheiro: "Dinheiro", cartao_debito: "Cartão de débito", cartao_credito: "Cartão de crédito" };
 const sections: Array<{ id: Section; label: string; icon: typeof AccountCircleOutlined }> = [
   { id: "dados", label: "Minha conta", icon: AccountCircleOutlined },
   { id: "compras", label: "Minhas compras", icon: Inventory2Outlined },
@@ -131,19 +132,20 @@ export default function MinhaContaView() {
           }
         });
         void (async () => {
-          const { data: orderRows, error } = await supabase.from("pedidos").select("id,codigo,status,forma_entrega,valor_total,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
+          const { data: orderRows, error } = await supabase.from("pedidos").select("id,codigo,status,forma_entrega,forma_pagamento,valor_total,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
           if (error || !orderRows) return;
           const ids = orderRows.map((order: { id: string }) => order.id);
           const { data: itemRows } = ids.length
             ? await supabase.from("itens_pedido").select("pedido_id,produto_id,nome_produto,cor,quantidade,preco_unitario").in("pedido_id", ids)
             : { data: [] };
-          setOrders(orderRows.map((order: { id: string; codigo: string; status: string; forma_entrega: string; valor_total: number; criado_em: string }) => ({
+          setOrders(orderRows.map((order: { id: string; codigo: string; status: string; forma_entrega: string; forma_pagamento: string; valor_total: number; criado_em: string }) => ({
             id: order.codigo,
             usuarioId: current.id,
             data: order.criado_em,
             total: Number(order.valor_total),
             status: order.status,
             entrega: order.forma_entrega,
+            pagamento: order.forma_pagamento,
             itens: (itemRows ?? []).filter((item: { pedido_id: string }) => item.pedido_id === order.id).map((item: { produto_id: number | null; nome_produto: string; quantidade: number; cor: string; preco_unitario: number }) => ({ productId: Number(item.produto_id), quantity: Number(item.quantidade), color: item.cor, nomeProduto: item.nome_produto, precoUnitario: Number(item.preco_unitario) })),
           })));
         })();
@@ -243,6 +245,7 @@ export default function MinhaContaView() {
     const next = favorites.filter((favoriteId) => favoriteId !== id);
     setFavorites(next);
     localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("layerup:favorites-updated"));
     if (user) await getSupabaseBrowserClient()?.from("favoritos").delete().eq("comprador_id", user.id).eq("produto_id", id);
   };
 
@@ -261,23 +264,23 @@ export default function MinhaContaView() {
             <Typography variant="h1" sx={{ fontSize: { xs: "1.8rem", sm: "2.5rem" }, fontWeight: 850, letterSpacing: "-.055em" }}>Minha conta</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: .6 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography>
           </Box>
-          {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>{user.app_metadata?.tipo_perfil === "vendedor" && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0, borderColor: "divider", color: "text.secondary", "&:hover": { color: "error.main", borderColor: "error.main", bgcolor: "action.hover" } }}>Sair</Button></Stack>}
+          {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>{["vendedor", "admin"].includes(String(user.app_metadata?.tipo_perfil)) && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0, borderColor: "divider", color: "text.secondary", "&:hover": { color: "error.main", borderColor: "error.main", bgcolor: "action.hover" } }}>Sair</Button></Stack>}
         </Stack>
 
         {user ? (
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "250px minmax(0, 1fr)" }, gap: { xs: 2, sm: 3 }, alignItems: "start" }}>
-            <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 4, position: { md: "sticky" }, top: { md: 104 } }}>
-              <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.2, mb: 1 }}>
+            <Paper variant="outlined" sx={{ p: { xs: 1.7, sm: 2 }, borderRadius: 4, position: { md: "sticky" }, top: { md: 104 } }}>
+              <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.5, mb: 1.2 }}>
                 <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="body2" fontWeight={800} noWrap>{displayName}</Typography>
                   <Typography variant="caption" color="text.secondary" noWrap>{user.email}</Typography>
                 </Box>
               </Stack>
-              <Divider sx={{ mb: 1 }} />
-              <Box component="nav" aria-label="Seções da conta" sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: "minmax(0, 1fr)" }, gap: .5, width: "100%", minWidth: 0 }}>
+              <Divider sx={{ mb: 1.3 }} />
+              <Box component="nav" aria-label="Seções da conta" sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, width: "100%", minWidth: 0 }}>
                 {sections.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2.5, px: 1.3, py: 1, minHeight: 44, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.25, "& .MuiButton-startIcon": { mr: 1 } }}>{label}</Button>
+                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2.5, px: 1.6, py: 1.7, minHeight: 56, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.25, "& .MuiButton-startIcon": { mr: 1.2 } }}>{label}</Button>
                 ))}
               </Box>
             </Paper>
@@ -317,7 +320,7 @@ export default function MinhaContaView() {
                 {userOrders.length ? <Stack spacing={1.5}>
                   {userOrders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.6, sm: 2.2 }, borderRadius: 3 }}>
                     <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.2, mb: 1.5 }}>
-                      <Box><Typography variant="subtitle2" fontWeight={800}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial</Typography></Box>
+                      <Box><Typography variant="subtitle2" fontWeight={800}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial · {paymentLabels[order.pagamento ?? ""] ?? "forma a combinar"}</Typography></Box>
                       <Chip size="small" color={order.status === "concluido" ? "success" : "primary"} label={order.status.replaceAll("_", " ")} sx={{ alignSelf: { xs: "flex-start", sm: "center" }, textTransform: "capitalize", fontWeight: 700 }} />
                     </Stack>
                     <Stack spacing={.8} divider={<Divider flexItem />}>

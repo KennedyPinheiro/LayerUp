@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import Alert from "@mui/material/Alert";
+import Slide from "@mui/material/Slide";
 import Snackbar from "@mui/material/Snackbar";
 
 type ToastSeverity = "success" | "error" | "warning" | "info";
@@ -29,8 +30,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         open={Boolean(toast)}
         autoHideDuration={toast?.severity === "error" ? 5500 : 3500}
         onClose={(_, reason) => { if (reason !== "clickaway") setToast(null); }}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        sx={{ width: { xs: "calc(100% - 32px)", sm: "auto" }, maxWidth: "min(560px, calc(100vw - 32px))", bottom: { xs: 16, sm: 24 } }}
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        slots={{ transition: Slide }}
+        slotProps={{ transition: { direction: "left" } }}
+        sx={{ top: { xs: 16, sm: 24 }, right: { xs: 16, sm: 24 }, left: { xs: 16, sm: "auto" }, width: { xs: "calc(100% - 32px)", sm: "auto" }, maxWidth: "min(560px, calc(100vw - 32px))" }}
       >
         <Alert
           severity={toast?.severity ?? "info"}

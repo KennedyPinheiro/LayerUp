@@ -34,7 +34,7 @@ export default function ProductDetailRoute({ id, initialProduct }: { id: number;
     if (supabase) {
       void supabase.from("produtos").select("*").eq("id", id).eq("visivel", true).maybeSingle().then(({ data, error }) => {
         if (!active) return;
-        if (!error && data) setProduct(mapearProdutoBanco(data as ProdutoBanco));
+        if (!error) setProduct(data ? mapearProdutoBanco(data as ProdutoBanco) : undefined);
         setLoading(false);
       }).catch(() => { if (active) setLoading(false); });
     } else {

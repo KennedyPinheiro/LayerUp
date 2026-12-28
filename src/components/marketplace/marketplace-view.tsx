@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import RestartAltRounded from "@mui/icons-material/RestartAltRounded";
@@ -23,7 +24,6 @@ import ProductCard from "./product-card";
 import OrderStatusPreview from "./order-status-preview";
 import { produtos } from "@/lib/products";
 import MarketplaceFooter from "./marketplace-footer";
-import { useCart } from "./cart-provider";
 import ScrollReveal from "@/components/ui/scroll-reveal";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
@@ -36,7 +36,7 @@ export default function MarketplaceView() {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("Todos");
   const [catalogo, setCatalogo] = useState(produtos);
-  const { addItem } = useCart();
+  const router = useRouter();
   const { showToast } = useToast();
   const [modalEncomenda, setModalEncomenda] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -55,7 +55,7 @@ export default function MarketplaceView() {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       void supabase.from("produtos").select("*").eq("visivel", true).order("criado_em", { ascending: false }).then(({ data, error }) => {
-        if (active && !error && data?.length) setCatalogo(data.map((row: ProdutoBanco) => mapearProdutoBanco(row)));
+        if (active && !error) setCatalogo((data ?? []).map((row: ProdutoBanco) => mapearProdutoBanco(row)));
       });
     }
     return () => { active = false; };
@@ -77,15 +77,15 @@ export default function MarketplaceView() {
       setAuthOpen(true);
       return;
     }
-    const { data: sellerId, error: sellerError } = await supabase.rpc("layerup_vendedor_principal_id");
-    if (sellerError || !sellerId) {
-      showToast("error", "Não foi possível localizar a conta principal do vendedor.");
+    const { data: vendedorResponsavel, error: vendedorError } = await supabase.rpc("layerup_vendedor_principal_id");
+    if (vendedorError || !vendedorResponsavel) {
+      showToast("error", "A operação da loja ainda não está configurada.");
       return;
     }
     const { error } = await supabase.from("encomendas_personalizadas").insert({
       codigo: `ENC-${Date.now().toString().slice(-8)}`,
       comprador_id: user.id,
-      vendedor_id: sellerId,
+      vendedor_id: vendedorResponsavel,
       nome_peca: nomePeca.trim(),
       descricao: descricaoPeca.trim(),
       medidas_cm: dimensoes.trim(),
@@ -134,7 +134,7 @@ export default function MarketplaceView() {
             {categorias.map((item) => <Chip key={item} label={item} onClick={() => setCategoria(item)} variant={categoria === item ? "filled" : "outlined"} color={categoria === item ? "primary" : "default"} sx={{ fontWeight: categoria === item ? 700 : 550, borderColor: "divider", flexShrink: 0, height: 37, px: .4 }} />)}
           </Stack>
           {produtosFiltrados.length ? <Box className="layerup-stagger" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))", lg: "repeat(5, minmax(0, 1fr))", xl: "repeat(6, minmax(0, 1fr))" }, gap: { xs: 1.1, sm: 1.7, md: 2, lg: 2.2 } }}>
-            {produtosFiltrados.map((produto) => <ProductCard key={produto.id} produto={produto} onAdicionar={() => { const cores = (produto as typeof produto & { cores?: string[] }).cores; addItem(produto.id, 1, cores?.[0]); showToast("success", "Produto adicionado ao carrinho."); }} />)}
+            {produtosFiltrados.map((produto) => <ProductCard key={produto.id} produto={produto} onAdicionar={(item) => router.push(`/produto/${item.id}`)} />)}
           </Box> : <Paper variant="outlined" sx={{ p: 5, textAlign: "center", borderStyle: "dashed" }}><Typography color="text.secondary">Nenhum produto encontrado para essa busca.</Typography><Button startIcon={<RestartAltRounded />} onClick={() => { setBusca(""); setCategoria("Todos"); }} sx={{ mt: 1 }}>Limpar filtros</Button></Paper>}
         </Box>
 
@@ -150,6 +150,7 @@ export default function MarketplaceView() {
             <TextField label="O que você gostaria de criar?" value={nomePeca} onChange={(event) => setNomePeca(event.target.value)} fullWidth />
             <TextField label="Descreva sua ideia" value={descricaoPeca} onChange={(event) => setDescricaoPeca(event.target.value)} multiline minRows={3} fullWidth />
             <TextField label="Medidas aproximadas (cm)" value={dimensoes} onChange={(event) => setDimensoes(event.target.value)} placeholder="Largura × profundidade × altura" fullWidth />
+            <Typography variant="body2" color="text.secondary">Sua solicitação será enviada à equipe da LayerUp.</Typography>
             <TextField select label="Como prefere receber?" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}><MenuItem value="combinar">Combinar retirada ou entrega</MenuItem><MenuItem value="retirada">Retirada presencial</MenuItem><MenuItem value="entrega">Entrega a combinar</MenuItem></TextField>
             <Typography variant="caption" color="text.secondary">A solicitação fica aguardando análise do vendedor. O preço será definido na negociação antes da produção.</Typography>
           </Stack>

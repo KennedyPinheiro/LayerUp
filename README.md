@@ -1,22 +1,23 @@
 # LayerUp
 
-Marketplace responsivo para produtos impressos em 3D. A experiência atual tem uma conta principal de vendedor e contas de compradores, com catálogo, carrinho, encomendas personalizadas, avaliações e área de conta.
+Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas que podem operar a loja; vendedores autorizados compartilham o mesmo catálogo, estoque, avaliações, pedidos e encomendas. Todas as contas também podem comprar.
 
 ## Funcionalidades atuais
 
 - Loja com busca, categorias, ofertas e produtos em destaque.
 - Página de produto com detalhes, galeria, seleção de cor, estoque, favoritos e avaliações.
-- Carrinho com quantidade e cor por item. No checkout, o pedido é validado e gravado no Supabase; pagamento e entrega são combinados presencialmente.
+- Carrinho com seleção múltipla, quantidade e cor por item. A confirmação da compra mostra os itens, quantidades, valores e total; o comprador informa como pretende pagar presencialmente, e essa informação fica visível para a equipe da loja.
 - Login e criação de conta por e-mail e Google usando Supabase Auth.
 - Área **Minha conta** com dados, compras, favoritos e avaliações.
 - Painel do vendedor em `/painel-vendedor`, com cadastro e edição de produtos, preço promocional, estoque, cores, visibilidade, avaliações e solicitações personalizadas.
+- Área Admin em `/admin` para autorizar vendedores por e-mail. O Admin continua podendo comprar e também opera o catálogo compartilhado no painel do vendedor.
 - Tema claro e escuro, layout responsivo e componentes MUI.
 
 ## Estado dos dados
 
-O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil e histórico de pedidos usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e salva o pedido. A primeira migração (`20261228000000`) já foi aplicada ao projeto remoto. As migrações seguintes adicionam favoritos/checkout (`20261228010000`), criação automática de perfil (`20261228020000`) e foto com Storage privado (`20261228030000`); aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
+O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil e histórico de pedidos usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado e formas de pagamento. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
 
-O painel do vendedor só é exibido para uma sessão com `app_metadata.tipo_perfil` igual a `vendedor`. Atribua o papel à conta principal por um processo administrativo confiável, nunca pelo cadastro público. As políticas RLS também verificam esse papel no banco.
+O painel do vendedor é exibido para sessões com `app_metadata.tipo_perfil` igual a `vendedor` ou `admin`. O Admin pode comprar, gerenciar o catálogo compartilhado e conceder ou remover acesso de vendedor para contas existentes. Os papéis ficam em `app_metadata`, nunca no formulário de cadastro; as políticas RLS também os verificam no banco.
 
 O carrinho e as telas de produto usam ilustrações locais de demonstração. Upload e armazenamento de fotos reais de produtos ainda não estão implementados.
 
@@ -39,7 +40,8 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 | `/produto/[id]` | Detalhe do produto |
 | `/carrinho` | Carrinho e registro do pedido |
 | `/minha-conta` | Perfil do comprador e histórico de pedidos |
-| `/painel-vendedor` | Ferramentas da conta principal do vendedor |
+| `/painel-vendedor` | Ferramentas das contas autorizadas a vender |
+| `/admin` | Administração de acessos de vendedores |
 | `/auth/callback` | Retorno de autenticação do Supabase |
 
 ## Tecnologias
@@ -80,6 +82,8 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
    ```
 
 5. Acesse [http://localhost:3000](http://localhost:3000).
+
+Para criar o primeiro Admin, primeiro crie e confirme a conta pelo formulário do LayerUp. Depois adicione `SUPABASE_SERVICE_ROLE_KEY` e `LAYERUP_ADMIN_EMAIL` ao `.env.local` (a chave de servidor nunca recebe prefixo `NEXT_PUBLIC_`) e rode `npm run seed:admin`. Saia e entre nessa conta; o link Admin aparecerá no cabeçalho. As contas que o Admin autorizar como vendedores também precisam existir no Supabase Auth.
 
 Sem as variáveis do Supabase, as telas da loja continuam acessíveis, mas login, cadastro e recursos protegidos por sessão não funcionarão.
 
