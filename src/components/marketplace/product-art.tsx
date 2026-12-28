@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 
-type ProductArtProps = { kind: "vaso" | "luminaria" | "organizador" | "suporte" };
+type ProductArtProps = { kind: "vaso" | "luminaria" | "organizador" | "suporte"; variant?: "card" | "detail" | "mini"; imageIndex?: number };
 
 const palettes = {
   vaso: { background: "linear-gradient(145deg, #f0e9ff, #ddd0fb)", body: "#8c6ed8", detail: "#b8a2ed" },
@@ -9,18 +9,23 @@ const palettes = {
   suporte: { background: "linear-gradient(145deg, #f8efdf, #eddcc1)", body: "#b58d59", detail: "#ddc69e" },
 };
 
-export default function ProductArt({ kind }: ProductArtProps) {
+export default function ProductArt({ kind, variant = "card", imageIndex = 0 }: ProductArtProps) {
   const colors = palettes[kind];
+  const objectTransform = [
+    kind === "suporte" ? "rotate(-5deg)" : "",
+    imageIndex === 1 ? "rotate(7deg) scale(.96)" : imageIndex === 2 ? "rotate(-7deg) scale(1.03)" : "",
+  ].filter(Boolean).join(" ") || "none";
 
   return (
     <Box
       aria-hidden="true"
       sx={{
-        height: { xs: 150, sm: "clamp(170px, 15vw, 245px)" },
+        height: variant === "detail" ? { xs: 330, sm: 430, lg: 520 } : variant === "mini" ? 92 : { xs: 150, sm: "clamp(170px, 15vw, 245px)" },
         position: "relative",
         overflow: "hidden",
-        borderRadius: "15px 15px 8px 8px",
+        borderRadius: variant === "detail" ? { xs: 3, sm: 4 } : 3,
         background: colors.background,
+        filter: imageIndex === 1 ? "saturate(.92) brightness(.98)" : imageIndex === 2 ? "saturate(1.06) brightness(1.02)" : "none",
         display: "grid",
         placeItems: "center",
         "&::before": {
@@ -38,13 +43,13 @@ export default function ProductArt({ kind }: ProductArtProps) {
       <Box
         sx={{
           position: "relative",
-          width: { xs: kind === "luminaria" ? 76 : 92, sm: kind === "luminaria" ? 92 : 112 },
-          height: { xs: kind === "luminaria" ? 104 : 100, sm: kind === "luminaria" ? 128 : 124 },
+          width: variant === "detail" ? { xs: kind === "luminaria" ? 120 : 150, sm: kind === "luminaria" ? 155 : 190 } : variant === "mini" ? (kind === "luminaria" ? 47 : 58) : { xs: kind === "luminaria" ? 76 : 92, sm: kind === "luminaria" ? 92 : 112 },
+          height: variant === "detail" ? { xs: kind === "luminaria" ? 165 : 160, sm: kind === "luminaria" ? 210 : 200 } : variant === "mini" ? (kind === "luminaria" ? 68 : 65) : { xs: kind === "luminaria" ? 104 : 100, sm: kind === "luminaria" ? 128 : 124 },
           mt: 2,
           borderRadius: kind === "vaso" ? "12px 12px 35px 35px" : kind === "organizador" ? 3 : "18px 18px 24px 24px",
           background: `linear-gradient(110deg, ${colors.detail}, ${colors.body} 68%)`,
           boxShadow: "0 18px 24px rgba(45, 31, 70, .16), inset 7px 0 13px rgba(255,255,255,.26), inset -8px 0 14px rgba(38,24,58,.12)",
-          transform: kind === "suporte" ? "rotate(-5deg)" : "none",
+          transform: objectTransform,
           "&::before": {
             content: '""',
             position: "absolute",
@@ -69,7 +74,7 @@ export default function ProductArt({ kind }: ProductArtProps) {
           },
         }}
       />
-      <Box sx={{ position: "absolute", bottom: 20, width: 142, height: 16, borderRadius: "50%", bgcolor: "rgba(73,54,103,.13)", filter: "blur(8px)" }} />
+      <Box sx={{ position: "absolute", bottom: variant === "detail" ? 55 : variant === "mini" ? 10 : 20, width: variant === "detail" ? 230 : variant === "mini" ? 78 : 142, height: 16, borderRadius: "50%", bgcolor: "rgba(73,54,103,.13)", filter: "blur(8px)" }} />
     </Box>
   );
 }

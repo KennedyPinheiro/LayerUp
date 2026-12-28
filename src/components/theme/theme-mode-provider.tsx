@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -20,6 +21,9 @@ const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<ColorMode>("light");
+  useEffect(() => {
+    document.documentElement.dataset.layerupTheme = mode;
+  }, [mode]);
   const theme = useMemo(
     () =>
       createTheme({

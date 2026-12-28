@@ -13,6 +13,8 @@ import Typography from "@mui/material/Typography";
 export default function CustomOrderCard({ onSolicitar }: { onSolicitar: () => void }) {
   return (
     <Paper
+      id="encomendas"
+      className="layerup-enter"
       elevation={0}
       sx={{
         mt: { xs: 6, md: 8 }, p: { xs: 2.6, sm: 4, md: 5 }, overflow: "hidden", position: "relative",
@@ -22,22 +24,22 @@ export default function CustomOrderCard({ onSolicitar }: { onSolicitar: () => vo
         "&::after": { content: '""', position: "absolute", width: 250, height: 250, borderRadius: "50%", right: { xs: -100, md: 70 }, top: -130, border: "1px solid", borderColor: "primary.main", opacity: .17, boxShadow: "0 0 0 28px rgba(126,91,207,.04), 0 0 0 58px rgba(126,91,207,.035)" },
       }}
     >
-      <Stack direction={{ xs: "column", md: "row" }} alignItems={{ xs: "flex-start", md: "center" }} justifyContent="space-between" gap={3} sx={{ position: "relative", zIndex: 1 }}>
-        <Box sx={{ maxWidth: 610 }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ color: "primary.main", mb: 1.3 }}>
+      <Box sx={{ position: "relative", zIndex: 1, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) auto" }, alignItems: "center", columnGap: { md: 5, lg: 9 }, rowGap: 3 }}>
+        <Box sx={{ maxWidth: 680 }}>
+          <Stack direction="row" spacing={1} sx={{ color: "primary.main", mb: 1.3, alignItems: "center" }}>
             <DesignServicesRounded fontSize="small" />
             <Typography variant="overline" sx={{ fontWeight: 800, letterSpacing: ".1em" }}>Feito para você</Typography>
           </Stack>
           <Typography variant="h4" sx={{ fontSize: { xs: "1.7rem", sm: "2.2rem" }, fontWeight: 800, letterSpacing: "-.045em", lineHeight: 1.15 }}>Tem uma ideia? A gente imprime.</Typography>
           <Typography color="text.secondary" sx={{ mt: 1.3, maxWidth: 510, lineHeight: 1.7 }}>Conte o que você imaginou, envie as medidas e converse com o vendedor para combinar os detalhes e o preço.</Typography>
-          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 2.5 }}>
-            <Stack direction="row" spacing={.7} alignItems="center" sx={{ color: "text.secondary" }}><TuneRounded sx={{ fontSize: 17 }} /><Typography variant="caption">Dimensões sujeitas à área de impressão</Typography></Stack>
+          <Stack direction="row" useFlexGap sx={{ mt: 2.5, flexWrap: "wrap", gap: 1 }}>
+            <Stack direction="row" spacing={.7} sx={{ color: "text.secondary", alignItems: "center" }}><TuneRounded sx={{ fontSize: 17 }} /><Typography variant="caption">Dimensões sujeitas à área de impressão</Typography></Stack>
             <Typography variant="caption" color="text.secondary">·</Typography>
-            <Stack direction="row" spacing={.7} alignItems="center" sx={{ color: "text.secondary" }}><WhatsApp sx={{ fontSize: 17 }} /><Typography variant="caption">Negociação pelo chat</Typography></Stack>
+            <Stack direction="row" spacing={.7} sx={{ color: "text.secondary", alignItems: "center" }}><WhatsApp sx={{ fontSize: 17 }} /><Typography variant="caption">Negociação pelo chat</Typography></Stack>
           </Stack>
         </Box>
-        <Button variant="contained" size="large" endIcon={<ArrowForwardRounded />} onClick={onSolicitar} sx={{ flexShrink: 0, px: 2.4, py: 1.2 }}>Solicitar encomenda</Button>
-      </Stack>
+        <Button variant="contained" size="large" endIcon={<ArrowForwardRounded />} onClick={onSolicitar} sx={{ justifySelf: { md: "end" }, minWidth: { sm: 220 }, width: { xs: "100%", sm: "auto" }, px: 2.4, py: 1.2, borderRadius: 3.2 }}>Solicitar encomenda</Button>
+      </Box>
     </Paper>
   );
 }

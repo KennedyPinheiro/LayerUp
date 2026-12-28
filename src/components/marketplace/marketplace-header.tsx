@@ -1,58 +1,157 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import AppsRounded from "@mui/icons-material/AppsRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
+import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import Box from "@mui/material/Box";
 import Badge from "@mui/material/Badge";
+import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
+import MenuItem from "@mui/material/MenuItem";
+import MenuList from "@mui/material/MenuList";
 import OutlinedInput from "@mui/material/OutlinedInput";
+import Paper from "@mui/material/Paper";
+import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import Link from "next/link";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import AuthDialog from "./auth-dialog";
+import { useCart } from "./cart-provider";
 
 type MarketplaceHeaderProps = {
-  quantidadeNoCarrinho: number;
   busca: string;
   onBuscaChange: (value: string) => void;
 };
 
-export default function MarketplaceHeader({ quantidadeNoCarrinho, busca, onBuscaChange }: MarketplaceHeaderProps) {
+const categoriasMenu = {
+  Decoração: ["Vasos", "Peças decorativas", "Presentes", "Encomendas personalizadas"],
+  "Casa e iluminação": ["Luminárias", "Acessórios para casa", "Peças de mesa", "Encomendas personalizadas"],
+  Organização: ["Organizadores", "Porta-canetas", "Acessórios de mesa", "Encomendas personalizadas"],
+  Acessórios: ["Suportes", "Acessórios de mesa", "Peças funcionais", "Encomendas personalizadas"],
+};
+
+export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceHeaderProps) {
   const { mode, toggleMode } = useThemeMode();
+  const { itemCount } = useCart();
+  const [categoryAnchor, setCategoryAnchor] = useState<HTMLElement | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Decoração");
+  const [authOpen, setAuthOpen] = useState(false);
+  const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
+  const categoryMenuOpen = Boolean(categoryAnchor);
+
+  const closeCategoryMenu = () => setCategoryAnchor(null);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const definirNome = (user: { email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      const metadataName = user?.user_metadata?.nome ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+      const userName = typeof metadataName === "string" ? metadataName : user?.email?.split("@")[0];
+      setNomeUsuario(userName?.split(" ")[0] ?? null);
+    };
+
+    void supabase.auth.getUser().then(({ data }) => definirNome(data.user));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => definirNome(session?.user ?? null));
+    return () => subscription.unsubscribe();
+  }, []);
 
   return (
-    <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "background.default", borderBottom: 1, borderColor: "divider", backdropFilter: "blur(18px)" }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, height: { xs: 64, sm: 76 }, gap: { xs: 1, sm: 2 } }}>
-        <Stack direction="row" spacing={1.15} alignItems="center" sx={{ flexShrink: 0 }}>
-          <Box sx={{ width: 38, height: 38, borderRadius: 2.5, display: "grid", placeItems: "center", bgcolor: "primary.main", color: "primary.contrastText", fontWeight: 900, letterSpacing: "-.1em", fontSize: 17 }}>L<span>U</span></Box>
-          <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-.05em", display: { xs: "none", sm: "block" } }}>layer<span style={{ color: "#8b6ae1" }}>up</span></Typography>
-        </Stack>
+    <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "background.paper", borderBottom: 1, borderColor: "divider", boxShadow: "0 3px 16px rgba(42,30,64,.035)" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto", alignItems: "center", width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, minHeight: { xs: 66, sm: 76 }, columnGap: { xs: .5, sm: 1.5, md: 2 } }}>
+        <Link href="/" style={{ display: "flex", textDecoration: "none", color: "inherit", flexShrink: 0 }}>
+          <Stack direction="row" spacing={1.1} sx={{ alignItems: "center" }}>
+            <Box sx={{ position: "relative", width: { xs: 108, sm: 124 }, height: { xs: 30, sm: 34 }, borderRadius: 1.5, overflow: "hidden", flexShrink: 0 }}>
+              <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp — início" sx={{ position: "absolute", width: { xs: 119, sm: 136 }, maxWidth: "none", height: "auto", left: { xs: -5.5, sm: -6 }, top: { xs: -5.2, sm: -5.8 }, mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
+            </Box>
+          </Stack>
+        </Link>
 
         <OutlinedInput
           value={busca}
           onChange={(event) => onBuscaChange(event.target.value)}
-          placeholder="O que você está procurando?"
+          placeholder="Buscar produtos e peças personalizadas"
           size="small"
           startAdornment={<InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>}
-          sx={{ flex: 1, minWidth: 0, width: { sm: 330, md: 410 }, maxWidth: { sm: 460, lg: 620 }, mx: { sm: 2, lg: 5 }, borderRadius: 3, bgcolor: "background.paper", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: 1, sm: 1.15 }, fontSize: { xs: ".82rem", sm: ".9rem" } } }}
-          inputProps={{ "aria-label": "Buscar produtos" }}
+          sx={{ width: "100%", minWidth: 0, maxWidth: { sm: 500, lg: 650 }, justifySelf: "center", borderRadius: 2.5, bgcolor: "background.default", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: 1.05, sm: 1.25 }, fontSize: { xs: ".78rem", sm: ".9rem" } }, "&:hover fieldset": { borderColor: "primary.main" } }}
+          slotProps={{ input: { "aria-label": "Buscar produtos" } }}
         />
 
-        <Stack direction="row" spacing={{ xs: 0, sm: 1 }} alignItems="center" sx={{ flexShrink: 0 }}>
-          <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary" }}>
-            {mode === "light" ? <DarkModeRounded /> : <LightModeRounded />}
+        <Stack direction="row" spacing={{ xs: 0, sm: .5, md: 1 }} sx={{ gridColumn: 3, flexShrink: 0, alignItems: "center" }}>
+          <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary", width: 40, height: 40 }}>
+            {mode === "light" ? <DarkModeRounded fontSize="small" /> : <LightModeRounded fontSize="small" />}
           </IconButton>
-          <IconButton aria-label={`Carrinho com ${quantidadeNoCarrinho} itens`} sx={{ color: "text.primary" }}>
-            <Badge badgeContent={quantidadeNoCarrinho} color="primary"><ShoppingBagOutlined /></Badge>
+          <IconButton component={Link} href="/carrinho" aria-label={`Carrinho com ${itemCount} itens`} sx={{ color: "text.primary", width: 40, height: 40 }}>
+            <Badge badgeContent={itemCount} color="primary"><ShoppingBagOutlined fontSize="small" /></Badge>
           </IconButton>
-          <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 1, pl: 1.5, ml: 0.5, borderLeft: 1, borderColor: "divider" }}>
-            <Box sx={{ width: 34, height: 34, borderRadius: "50%", bgcolor: "secondary.main", color: "primary.main", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 800 }}>L</Box>
-            <Typography variant="body2" sx={{ fontWeight: 650 }}>Minha conta</Typography>
-          </Box>
         </Stack>
-      </Stack>
+        <Button component={Link} href={nomeUsuario ? "/minha-conta" : "#entrar"} color="inherit" onClick={(event) => { if (!nomeUsuario) { event.preventDefault(); setAuthOpen(true); } }} sx={{ gridColumn: 4, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
+          <Box sx={{ width: 34, height: 34, borderRadius: "50%", bgcolor: "secondary.main", color: "primary.main", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>L</Box>
+          <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
+            <Typography variant="caption" color="text.secondary" display="block">Olá, {nomeUsuario ?? "visitante"}</Typography>
+            <Typography variant="body2" fontWeight={750}>{nomeUsuario ? "Minha conta" : "Entre ou cadastre-se"}</Typography>
+          </Box>
+        </Button>
+      </Box>
+
+      <Box sx={{ borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", minHeight: { xs: 44, sm: 48 }, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, gap: 2 }}>
+          <Box component="nav" aria-label="Navegação principal" sx={{ display: "flex", flexDirection: "row", alignItems: "center", gap: { xs: .4, sm: 1.2, md: 2 }, minWidth: 0, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+            <Button onClick={(event) => setCategoryAnchor(categoryMenuOpen ? null : event.currentTarget)} aria-haspopup="true" aria-expanded={categoryMenuOpen} size="small" color="inherit" startIcon={<AppsRounded fontSize="small" />} endIcon={<ExpandMoreRounded fontSize="small" sx={{ transition: "transform .18s", transform: categoryMenuOpen ? "rotate(180deg)" : "none" }} />} sx={{ flexShrink: 0, fontWeight: 750, px: { xs: .7, sm: 1.2 }, color: categoryMenuOpen ? "primary.main" : "text.primary" }}>Categorias</Button>
+            <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Produtos</Button>
+            <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Ofertas</Button>
+            <Button component={Link} href="/#encomendas" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Personalizados</Button>
+          </Box>
+          <Stack direction="row" spacing={.7} sx={{ display: { xs: "none", lg: "flex" }, justifySelf: "end", flexShrink: 0, color: "text.secondary", whiteSpace: "nowrap", alignItems: "center" }}>
+            <LocalShippingOutlined sx={{ fontSize: 17, color: "primary.main" }} />
+            <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>Retirada ou entrega a combinar</Typography>
+          </Stack>
+        </Box>
+      </Box>
+
+      <Popover
+        open={categoryMenuOpen}
+        anchorEl={categoryAnchor}
+        onClose={closeCategoryMenu}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{ paper: { sx: { mt: 1, width: { xs: "calc(100vw - 24px)", sm: 620 }, maxWidth: "calc(100vw - 24px)", overflow: "hidden", borderRadius: 3, border: 1, borderColor: "divider", boxShadow: "0 18px 50px rgba(37,25,58,.18)" } } }}
+      >
+        <Box sx={{ px: 2.2, py: 1.8, borderBottom: 1, borderColor: "divider" }}>
+          <Typography variant="subtitle1" fontWeight={800}>Explore por categoria</Typography>
+          <Typography variant="caption" color="text.secondary">Encontre uma peça para sua casa ou rotina</Typography>
+        </Box>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(130px, .85fr) minmax(0, 1fr)", sm: "210px minmax(0, 1fr)" }, minHeight: { xs: 250, sm: 290 } }}>
+          <MenuList dense sx={{ py: 1, bgcolor: "action.hover", borderRight: 1, borderColor: "divider" }}>
+            {(Object.keys(categoriasMenu) as Array<keyof typeof categoriasMenu>).map((category) => (
+              <MenuItem key={category} selected={selectedCategory === category} onClick={() => setSelectedCategory(category)} sx={{ mx: .8, my: .2, borderRadius: 2, minHeight: 42, fontSize: { xs: ".78rem", sm: ".88rem" }, fontWeight: selectedCategory === category ? 750 : 550, color: selectedCategory === category ? "primary.main" : "text.primary", "&.Mui-selected": { bgcolor: "background.paper" }, "&.Mui-selected:hover": { bgcolor: "background.paper" } }}>
+                {category}
+                <ChevronRightRounded sx={{ ml: "auto", fontSize: 18, opacity: selectedCategory === category ? 1 : .35 }} />
+              </MenuItem>
+            ))}
+          </MenuList>
+          <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+            <Typography variant="subtitle2" fontWeight={800} sx={{ mb: 1.2 }}>{selectedCategory}</Typography>
+            <Stack spacing={.4}>
+              {categoriasMenu[selectedCategory].map((subcategory) => (
+                <Button key={subcategory} component={Link} href={subcategory === "Encomendas personalizadas" ? "/#encomendas" : "/#catalogo"} onClick={closeCategoryMenu} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", textAlign: "left", px: 1.2, minHeight: 40, borderRadius: 2, fontSize: { xs: ".76rem", sm: ".86rem" }, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}>
+                  {subcategory}
+                </Button>
+              ))}
+            </Stack>
+          </Box>
+        </Box>
+      </Popover>
+      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </Box>
   );
 }

@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import ArrowDownwardRounded from "@mui/icons-material/ArrowDownwardRounded";
+import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import RadioButtonCheckedRounded from "@mui/icons-material/RadioButtonCheckedRounded";
 import RadioButtonUncheckedRounded from "@mui/icons-material/RadioButtonUncheckedRounded";
 import Box from "@mui/material/Box";
@@ -14,27 +17,32 @@ const etapas = [
 
 export default function OrderStatusPreview() {
   return (
-    <Paper variant="outlined" sx={{ mt: 2, p: { xs: 2, sm: 2.7 }, borderRadius: 4 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} gap={1.7}>
-        <Box sx={{ flexShrink: 0 }}>
-          <Typography variant="subtitle1" fontWeight={750}>Da ideia à entrega</Typography>
-          <Typography variant="caption" color="text.secondary">Etapas de uma encomenda personalizada</Typography>
-        </Box>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(4, minmax(105px, 1fr))" }, gap: { xs: 1, sm: 1.5 }, width: { xs: "100%", sm: "auto" }, flex: { sm: 1 }, maxWidth: { sm: 680 } }}>
-          {etapas.map((etapa, index) => (
-            <Stack key={etapa.nome} direction="row" spacing={.8} alignItems="flex-start" sx={{ minWidth: 0 }}>
-              <Box sx={{ color: etapa.atual ? "primary.main" : "text.disabled", lineHeight: 1, mt: .2 }}>
-                {etapa.atual ? <RadioButtonCheckedRounded sx={{ fontSize: 17 }} /> : <RadioButtonUncheckedRounded sx={{ fontSize: 17 }} />}
+    <Paper className="layerup-enter" variant="outlined" sx={{ mt: 2, p: { xs: 2, sm: 2.7 }, borderRadius: 4 }}>
+      <Box sx={{ mb: 2.2 }}>
+        <Typography variant="subtitle1" fontWeight={750}>Da ideia à entrega</Typography>
+        <Typography variant="caption" color="text.secondary">Etapas de uma encomenda personalizada</Typography>
+      </Box>
+      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "stretch", md: "center" }, gap: { xs: .4, md: 1.1 } }}>
+        {etapas.map((etapa, index) => (
+          <Fragment key={etapa.nome}>
+            <Stack direction="row" spacing={1.1} sx={{ flex: 1, minWidth: 0, p: { xs: 1.4, sm: 1.6 }, borderRadius: 3, border: 1, borderColor: etapa.atual ? "primary.main" : "divider", bgcolor: etapa.atual ? "action.selected" : "background.paper", boxShadow: etapa.atual ? "inset 0 0 0 1px rgba(126,91,207,.08)" : "none", alignItems: "center" }}>
+              <Box sx={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: etapa.atual ? "primary.main" : "action.hover", color: etapa.atual ? "primary.contrastText" : "text.disabled" }}>
+                {etapa.atual ? <RadioButtonCheckedRounded sx={{ fontSize: 16 }} /> : <RadioButtonUncheckedRounded sx={{ fontSize: 16 }} />}
               </Box>
               <Box sx={{ minWidth: 0 }}>
-                <Typography variant="caption" sx={{ fontWeight: 750, display: "block", lineHeight: 1.35, color: etapa.atual ? "primary.main" : "text.primary" }}>{etapa.nome}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", md: "block" }, fontSize: 10, lineHeight: 1.35 }}>{etapa.detalhe}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 750, lineHeight: 1.35, color: etapa.atual ? "primary.main" : "text.primary" }}>{etapa.nome}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "block", sm: "block" }, fontSize: 11, lineHeight: 1.4 }}>{etapa.detalhe}</Typography>
               </Box>
-              {index < etapas.length - 1 && <Box sx={{ display: { xs: "none", sm: "block" }, height: 1, bgcolor: "divider", flex: 1, mt: 1, minWidth: 10 }} />}
             </Stack>
-          ))}
-        </Box>
-      </Stack>
+            {index < etapas.length - 1 && (
+              <Box aria-hidden="true" sx={{ width: { md: 24 }, height: { xs: 25, md: "auto" }, flexShrink: 0, display: "grid", placeItems: "center", color: "primary.main", ml: { xs: 2, md: 0 } }}>
+                <ArrowForwardRounded className="layerup-step-arrow" sx={{ display: { xs: "none", md: "block" }, fontSize: 21 }} />
+                <ArrowDownwardRounded className="layerup-step-arrow" sx={{ display: { xs: "block", md: "none" }, fontSize: 20 }} />
+              </Box>
+            )}
+          </Fragment>
+        ))}
+      </Box>
     </Paper>
   );
 }
