@@ -9,6 +9,7 @@ import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
+import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -30,8 +31,8 @@ import { produtos } from "@/lib/products";
 
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
-type ProfileUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
-type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; itens: Array<{ productId: number; quantity: number }> };
+type ProfileUser = { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
+type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; itens: Array<{ productId: number; quantity: number; color?: string; nomeProduto?: string; precoUnitario?: number }> };
 
 const FAVORITES_KEY = "layerup-favoritos";
 const REVIEWS_KEY = "layerup-avaliacoes";
@@ -53,6 +54,7 @@ export default function MinhaContaView() {
   const [favorites, setFavorites] = useState<number[]>([]);
   const [reviews, setReviews] = useState<SavedReview[]>([]);
   const [orders, setOrders] = useState<SavedOrder[]>([]);
+  const [catalogo, setCatalogo] = useState(produtos);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
 
@@ -64,6 +66,8 @@ export default function MinhaContaView() {
       if (Array.isArray(storedReviews)) setReviews(storedReviews.filter((item): item is SavedReview => item && Number.isInteger(item.productId) && typeof item.rating === "number" && typeof item.comment === "string"));
       const storedOrders: unknown = JSON.parse(localStorage.getItem(ORDERS_KEY) ?? "[]");
       if (Array.isArray(storedOrders)) setOrders(storedOrders.filter((order): order is SavedOrder => order && typeof order.id === "string" && typeof order.usuarioId === "string" && Array.isArray(order.itens)));
+      const sellerProducts: unknown = JSON.parse(localStorage.getItem("layerup-vendedor-produtos") ?? "null");
+      if (Array.isArray(sellerProducts)) setCatalogo(sellerProducts.filter((product) => product && product.visivel !== false && typeof product.id === "number"));
     } catch {
       localStorage.removeItem(FAVORITES_KEY);
       localStorage.removeItem(REVIEWS_KEY);
@@ -78,7 +82,45 @@ export default function MinhaContaView() {
       const metadata = current?.user_metadata ?? {};
       setNome(String(metadata.nome ?? metadata.full_name ?? metadata.name ?? ""));
       setTelefone(String(metadata.telefone ?? ""));
-      if (current) setAuthOpen(false);
+      if (current) {
+        setAuthOpen(false);
+        void (async () => {
+          const { data: favoriteRows, error } = await supabase.from("favoritos").select("produto_id").eq("comprador_id", current.id);
+          if (error) return;
+          const remoteIds = (favoriteRows ?? []).map((item: { produto_id: number }) => Number(item.produto_id));
+          let localIds: number[] = [];
+          try {
+            const local: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+            if (Array.isArray(local)) localIds = local.filter((id): id is number => Number.isInteger(id));
+          } catch { /* Mantém os favoritos já carregados. */ }
+          const missing = localIds.filter((id) => !remoteIds.includes(id));
+          if (missing.length) await supabase.from("favoritos").insert(missing.map((produto_id) => ({ comprador_id: current.id, produto_id })));
+          const merged = [...new Set([...remoteIds, ...localIds])];
+          setFavorites(merged);
+          localStorage.setItem(FAVORITES_KEY, JSON.stringify(merged));
+        })();
+        void supabase.from("perfis").select("nome,telefone").eq("id", current.id).maybeSingle().then(({ data }) => {
+          if (data?.nome) setNome(data.nome);
+          if (data?.telefone) setTelefone(data.telefone);
+        });
+        void (async () => {
+          const { data: orderRows, error } = await supabase.from("pedidos").select("id,codigo,status,forma_entrega,valor_total,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
+          if (error || !orderRows) return;
+          const ids = orderRows.map((order: { id: string }) => order.id);
+          const { data: itemRows } = ids.length
+            ? await supabase.from("itens_pedido").select("pedido_id,produto_id,nome_produto,cor,quantidade,preco_unitario").in("pedido_id", ids)
+            : { data: [] };
+          setOrders(orderRows.map((order: { id: string; codigo: string; status: string; forma_entrega: string; valor_total: number; criado_em: string }) => ({
+            id: order.codigo,
+            usuarioId: current.id,
+            data: order.criado_em,
+            total: Number(order.valor_total),
+            status: order.status,
+            entrega: order.forma_entrega,
+            itens: (itemRows ?? []).filter((item: { pedido_id: string }) => item.pedido_id === order.id).map((item: { produto_id: number | null; nome_produto: string; quantidade: number; cor: string; preco_unitario: number }) => ({ productId: Number(item.produto_id), quantity: Number(item.quantidade), color: item.cor, nomeProduto: item.nome_produto, precoUnitario: Number(item.preco_unitario) })),
+          })));
+        })();
+      }
     };
     void supabase.auth.getUser().then(({ data }) => applyUser(data.user));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applyUser(session?.user ?? null));
@@ -86,7 +128,7 @@ export default function MinhaContaView() {
   }, []);
 
   const displayName = nome || user?.email?.split("@")[0] || "Cliente LayerUp";
-  const favoritesProducts = produtos.filter((product) => favorites.includes(product.id));
+  const favoritesProducts = catalogo.filter((product) => favorites.includes(product.id));
   const userOrders = orders.filter((order) => order.usuarioId === user?.id && (
     orderFilter === "todos" ||
     (orderFilter === "aguardando" && order.status === "aguardando_confirmacao") ||
@@ -99,15 +141,19 @@ export default function MinhaContaView() {
     if (!supabase) return;
     setSaving(true);
     setFeedback("");
-    const { error } = await supabase.auth.updateUser({ data: { nome: nome.trim(), telefone: telefone.trim() } });
+    const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
+    const { error: profileError } = currentUser
+      ? await supabase.from("perfis").upsert({ id: currentUser.id, nome: nome.trim(), telefone: telefone.trim() })
+      : { error: authError ?? new Error("Entre na sua conta para salvar o perfil.") };
     setSaving(false);
-    setFeedback(error ? `Não foi possível salvar: ${error.message}` : "Seus dados foram atualizados.");
+    setFeedback(profileError ? `Não foi possível salvar: ${profileError.message}` : "Seus dados foram atualizados.");
   };
 
-  const removeFavorite = (id: number) => {
+  const removeFavorite = async (id: number) => {
     const next = favorites.filter((favoriteId) => favoriteId !== id);
     setFavorites(next);
     localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    if (user) await getSupabaseBrowserClient()?.from("favoritos").delete().eq("comprador_id", user.id).eq("produto_id", id);
   };
 
   const signOut = async () => {
@@ -125,7 +171,7 @@ export default function MinhaContaView() {
             <Typography variant="h1" sx={{ fontSize: { xs: "1.8rem", sm: "2.5rem" }, fontWeight: 850, letterSpacing: "-.055em" }}>Minha conta</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: .6 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography>
           </Box>
-          {user && <Button onClick={signOut} color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Sair</Button>}
+          {user && <Stack direction="row" spacing={.5}>{user.app_metadata?.tipo_perfil === "vendedor" && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Sair</Button></Stack>}
         </Stack>
 
         {user ? (
@@ -173,8 +219,10 @@ export default function MinhaContaView() {
                     </Stack>
                     <Stack spacing={.8} divider={<Divider flexItem />}>
                       {order.itens.map((item) => {
-                        const product = produtos.find((candidate) => candidate.id === item.productId);
-                        return product ? <Stack key={item.productId} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantity} × {product.nome}</Typography><Typography variant="body2" fontWeight={700}>R$ {((product.precoDesconto ?? product.preco) * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
+                        const product = catalogo.find((candidate) => candidate.id === item.productId);
+                        const name = item.nomeProduto ?? product?.nome;
+                        const unitPrice = item.precoUnitario ?? (product ? product.precoDesconto ?? product.preco : undefined);
+                        return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" fontWeight={700}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
                       })}
                     </Stack>
                     <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}><Typography variant="body2" color="text.secondary">Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" fontWeight={850}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
@@ -203,7 +251,7 @@ export default function MinhaContaView() {
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>Opiniões que você compartilhou sobre os produtos.</Typography>
                 {reviews.length ? <Stack divider={<Divider flexItem />}>
                   {reviews.map((review, index) => {
-                    const product = produtos.find((item) => item.id === review.productId);
+                    const product = catalogo.find((item) => item.id === review.productId);
                     if (!product) return null;
                     return <Stack key={`${review.productId}-${index}`} direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ py: 2, alignItems: { sm: "flex-start" } }}>
                       <Box sx={{ width: { xs: "100%", sm: 110 }, flexShrink: 0 }}><ProductArt kind={product.kind} variant="mini" /></Box>

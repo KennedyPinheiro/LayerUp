@@ -15,11 +15,12 @@ const moeda = (valor: number) =>
 type CartItemCardProps = {
   produto: Product;
   quantidade: number;
+  cor?: string;
   onQuantidadeChange: (quantidade: number) => void;
   onRemover: () => void;
 };
 
-export default function CartItemCard({ produto, quantidade, onQuantidadeChange, onRemover }: CartItemCardProps) {
+export default function CartItemCard({ produto, quantidade, cor, onQuantidadeChange, onRemover }: CartItemCardProps) {
   const preco = produto.precoDesconto ?? produto.preco;
 
   return (
@@ -29,6 +30,7 @@ export default function CartItemCard({ produto, quantidade, onQuantidadeChange, 
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="caption" color="text.secondary">{produto.categoria}</Typography>
           <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.3 }}>{produto.nome}</Typography>
+          {cor && <Typography variant="caption" color="text.secondary">Cor: {cor}</Typography>}
           <Stack direction="row" spacing={.8} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: .6 }}>
             <Typography variant="body2" fontWeight={750}>{moeda(preco)}</Typography>
             {produto.precoDesconto && <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>{moeda(produto.preco)}</Typography>}

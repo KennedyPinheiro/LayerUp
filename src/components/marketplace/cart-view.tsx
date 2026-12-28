@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
@@ -28,8 +28,7 @@ import { produtos } from "@/lib/products";
 import ScrollReveal from "@/components/ui/scroll-reveal";
 import AuthDialog from "./auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
-
-const ORDERS_STORAGE_KEY = "layerup-pedidos";
+import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -41,38 +40,52 @@ export default function CartView() {
   const [aviso, setAviso] = useState(false);
   const [busca, setBusca] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [pedidoErro, setPedidoErro] = useState("");
+  const [catalogo, setCatalogo] = useState(produtos);
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem("layerup-vendedor-produtos") ?? "null");
+      if (Array.isArray(saved)) setCatalogo(saved.filter((product) => product && product.visivel !== false && typeof product.id === "number"));
+    } catch {
+      localStorage.removeItem("layerup-vendedor-produtos");
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      void supabase.from("produtos").select("*").eq("visivel", true).then(({ data, error }) => {
+        if (active && !error && data?.length) setCatalogo(data.map((row: ProdutoBanco) => mapearProdutoBanco(row)));
+      });
+    }
+    return () => { active = false; };
+  }, []);
 
   const linhas = useMemo(() => items.flatMap((item) => {
-    const produto = produtos.find((candidate) => candidate.id === item.productId);
+    const produto = catalogo.find((candidate) => candidate.id === item.productId);
     return produto ? [{ ...item, produto }] : [];
-  }), [items]);
+  }), [items, catalogo]);
   const subtotal = linhas.reduce((total, item) => total + (item.produto.precoDesconto ?? item.produto.preco) * item.quantity, 0);
   const economia = linhas.reduce((total, item) => total + ((item.produto.preco - (item.produto.precoDesconto ?? item.produto.preco)) * item.quantity), 0);
 
   const revisarPedido = async () => {
     const supabase = getSupabaseBrowserClient();
-    const { data } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-    if (!data.user) {
+    if (!supabase) {
+      setPedidoErro("Não foi possível conectar ao Supabase.");
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
       setCheckoutOpen(false);
       setAuthOpen(true);
       return;
     }
-
-    const pedido = {
-      id: `LU-${Date.now().toString().slice(-8)}`,
-      usuarioId: data.user.id,
-      data: new Date().toISOString(),
-      total: subtotal,
-      status: "aguardando_confirmacao",
-      entrega: formaEntrega,
-      itens: linhas.map((item) => ({ productId: item.productId, quantity: item.quantity })),
-    };
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) ?? "[]");
-      const orders = Array.isArray(saved) ? saved : [];
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify([pedido, ...orders]));
-    } catch {
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify([pedido]));
+    const { error } = await supabase.rpc("criar_pedido", {
+      p_forma_entrega: formaEntrega,
+      p_itens: linhas.map((item) => ({ productId: item.productId, quantity: item.quantity, color: item.color ?? "" })),
+    });
+    if (error) {
+      setPedidoErro(`Não foi possível registrar o pedido: ${error.message}`);
+      return;
     }
     clearCart();
     setCheckoutOpen(false);
@@ -103,7 +116,7 @@ export default function CartView() {
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 360px" }, alignItems: "start", gap: { xs: 2, sm: 3 } }}>
             <ScrollReveal>
               <Stack spacing={1.5} className="layerup-stagger">
-                {linhas.map((item) => <CartItemCard key={item.productId} produto={item.produto} quantidade={item.quantity} onQuantidadeChange={(quantity) => setQuantity(item.productId, quantity)} onRemover={() => removeItem(item.productId)} />)}
+                {linhas.map((item) => <CartItemCard key={`${item.productId}-${item.color ?? ""}`} produto={item.produto} quantidade={item.quantity} cor={item.color} onQuantidadeChange={(quantity) => setQuantity(item.productId, quantity, item.color)} onRemover={() => removeItem(item.productId, item.color)} />)}
               </Stack>
             </ScrollReveal>
 
@@ -145,6 +158,7 @@ export default function CartView() {
         </DialogActions>
       </Dialog>
       <Snackbar open={aviso} autoHideDuration={3500} onClose={() => setAviso(false)} message="Pedido registrado. O vendedor combinará os próximos passos com você." anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
+      <Snackbar open={Boolean(pedidoErro)} autoHideDuration={5000} onClose={() => setPedidoErro("")} message={pedidoErro} anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void revisarPedido(); }} description="Entre ou crie sua conta para registrar e acompanhar este pedido." />
     </Box>
   );

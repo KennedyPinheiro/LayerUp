@@ -1,36 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LayerUp
 
-## Getting Started
+Marketplace responsivo para produtos impressos em 3D. A experiência atual tem uma conta principal de vendedor e contas de compradores, com catálogo, carrinho, encomendas personalizadas, avaliações e área de conta.
 
-First, run the development server:
+## Funcionalidades atuais
+
+- Loja com busca, categorias, ofertas e produtos em destaque.
+- Página de produto com detalhes, galeria, seleção de cor, estoque, favoritos e avaliações.
+- Carrinho com quantidade e cor por item. O fluxo de pedido solicita login e registra o pedido localmente; pagamento e entrega são combinados presencialmente.
+- Login e criação de conta por e-mail e Google usando Supabase Auth.
+- Área **Minha conta** com dados, compras, favoritos e avaliações.
+- Painel do vendedor em `/painel-vendedor`, com cadastro e edição de produtos, preço promocional, estoque, cores, visibilidade, avaliações e solicitações personalizadas.
+- Tema claro e escuro, layout responsivo e componentes MUI.
+
+## Estado dos dados
+
+O Supabase está preparado para autenticação. Existe uma primeira migração SQL em `supabase/migrations/`, mas ela ainda não foi aplicada a um projeto remoto. **Catálogo gerenciado, carrinho, pedidos, favoritos, avaliações feitas na loja e solicitações personalizadas ainda usam `localStorage` no navegador.** Esses dados não são compartilhados entre dispositivos e não são gravados no banco Supabase.
+
+O painel do vendedor só é exibido para uma sessão com `app_metadata.tipo_perfil` igual a `vendedor`. O papel deve ser atribuído à conta principal por um processo administrativo confiável. Essa verificação no frontend não substitui políticas RLS: antes de usar o painel em produção, aplique a migração e conecte as telas às tabelas do Supabase.
+
+O carrinho e as telas de produto usam ilustrações locais de demonstração. Upload e armazenamento de fotos reais de produtos ainda não estão implementados.
+
+### Chaves locais do navegador
+
+| Chave | Dados |
+| --- | --- |
+| `layerup-carrinho` | Itens, quantidades e cores do carrinho |
+| `layerup-vendedor-produtos` | Catálogo e controles de visibilidade do painel |
+| `layerup-favoritos` | IDs dos produtos favoritados |
+| `layerup-avaliacoes` | Avaliações enviadas na interface |
+| `layerup-pedidos` | Pedidos criados pelo fluxo atual |
+| `layerup-encomendas-personalizadas` | Solicitações de peças personalizadas |
+
+## Rotas
+
+| Rota | Conteúdo |
+| --- | --- |
+| `/` | Loja e catálogo |
+| `/produto/[id]` | Detalhe do produto |
+| `/carrinho` | Carrinho e registro do pedido |
+| `/minha-conta` | Perfil do comprador e histórico local |
+| `/painel-vendedor` | Ferramentas da conta principal do vendedor |
+| `/auth/callback` | Retorno de autenticação do Supabase |
+
+## Tecnologias
+
+- Next.js 16 com App Router e React 19
+- TypeScript
+- Material UI (MUI)
+- Supabase Auth com `@supabase/ssr`
+- CSS global para tema, animações e responsividade
+
+## Requisitos
+
+- Node.js 20.9.0 ou superior
+- npm
+- Projeto Supabase para habilitar login por e-mail e Google
+
+## Configuração local
+
+1. Instale as dependências:
+
+   ```bash
+   npm install
+   ```
+
+2. Copie `.env.example` para `.env.local` e informe a URL e a chave publicável do projeto Supabase (a chave `anon` legada também é aceita):
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
+   ```
+
+3. No Supabase, habilite os provedores de autenticação desejados. Para Google OAuth, configure também a URL de retorno da aplicação, por exemplo `http://localhost:3000/auth/callback`, na lista de URLs permitidas do Supabase e no provedor Google.
+
+4. Inicie o servidor:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Acesse [http://localhost:3000](http://localhost:3000).
+
+Sem as variáveis do Supabase, as telas da loja continuam acessíveis, mas login, cadastro e recursos protegidos por sessão não funcionarão.
+
+## Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev    # servidor local
+npm run build  # build de produção
+npm run start  # inicia o build de produção
+npm run lint   # ESLint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Estrutura principal
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+src/
+├── app/                         # rotas do App Router
+├── components/
+│   ├── marketplace/             # loja, conta, carrinho e painel do vendedor
+│   └── theme/                   # provedor dos temas claro e escuro
+└── lib/                         # catálogo de demonstração e clientes Supabase
+public/                          # logos e assets estáticos
+supabase/                        # configuração local e notas de banco
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## WhatsApp e Baileys
 
-## Learn More
+O painel mostra a área de notificações de encomendas, mas **o envio automático ainda não está conectado**. Baileys precisaria rodar em um serviço Node.js persistente, guardar com segurança a sessão pareada do WhatsApp do vendedor e receber notificações do fluxo de encomendas. Uma função serverless curta não mantém essa conexão ativa. Consulte `supabase/README.md` antes de planejar essa integração.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+O projeto pode ser implantado em um ambiente que suporte Next.js. Configure as mesmas variáveis do Supabase no ambiente de produção e acrescente a URL pública de callback às URLs permitidas no Supabase e no provedor OAuth. O painel de vendedor não deve ser publicado com operações de banco até que as tabelas e políticas RLS estejam prontas.

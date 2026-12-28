@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import ProductDetailView from "@/components/marketplace/product-detail-view";
+import ProductDetailRoute from "@/components/marketplace/product-detail-route";
 import { buscarProduto, produtos } from "@/lib/products";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -23,10 +22,7 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
   const { id } = await params;
   const productId = Number(id);
   const produto = Number.isInteger(productId) ? buscarProduto(productId) : undefined;
-
-  if (!produto) notFound();
-
-  return <ProductDetailView produto={produto} />;
+  return <ProductDetailRoute id={productId} initialProduct={produto} />;
 }
 
 function ProductLoading() {

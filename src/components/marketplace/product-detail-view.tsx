@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowBackIosNewRounded from "@mui/icons-material/ArrowBackIosNewRounded";
@@ -45,14 +45,19 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  const [corSelecionada, setCorSelecionada] = useState("");
+  const pendingAddProcessing = useRef(false);
   const { addItem } = useCart();
   const precoAtual = produto.precoDesconto ?? produto.preco;
+  const dadosVendedor = produto as Product & { quantidade?: number; cores?: string[] };
+  const coresDisponiveis = dadosVendedor.cores ?? [];
+  const estoque = dadosVendedor.quantidade;
 
-  const adicionarProduto = useCallback((qtd = quantidade) => {
-    addItem(produto.id, qtd);
+  const adicionarProduto = useCallback((qtd = quantidade, cor = corSelecionada) => {
+    addItem(produto.id, qtd, cor || undefined);
     setQuantidadeAdicionada(qtd);
     setAdicionado(true);
-  }, [addItem, produto.id, quantidade]);
+  }, [addItem, corSelecionada, produto.id, quantidade]);
 
   const handleAddToCart = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -75,7 +80,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
       setCheckingAuth(false);
     }
 
-    sessionStorage.setItem(PENDING_CART_ADD_KEY, JSON.stringify({ productId: produto.id, quantity }));
+    sessionStorage.setItem(PENDING_CART_ADD_KEY, JSON.stringify({ productId: produto.id, quantity, color: corSelecionada }));
     setAuthOpen(true);
   };
 
@@ -85,42 +90,67 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
   };
 
   useEffect(() => {
+    let active = true;
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
       setFavorito(Array.isArray(saved) && saved.includes(produto.id));
     } catch {
       localStorage.removeItem(FAVORITES_KEY);
     }
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      void supabase.auth.getUser().then(async ({ data }) => {
+        if (!data.user) return;
+        const { data: favorite } = await supabase.from("favoritos").select("produto_id").eq("comprador_id", data.user.id).eq("produto_id", produto.id).maybeSingle();
+        if (active) setFavorito(Boolean(favorite));
+      }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, [produto.id]);
+
+  useEffect(() => {
+    setCorSelecionada(coresDisponiveis[0] ?? "");
   }, [produto.id]);
 
   useEffect(() => {
     const saved = sessionStorage.getItem(PENDING_CART_ADD_KEY);
-    if (!saved) return;
+    if (!saved || pendingAddProcessing.current) return;
+
+    let pending: { productId?: number; quantity?: number; color?: string };
+    try {
+      pending = JSON.parse(saved);
+    } catch {
+      sessionStorage.removeItem(PENDING_CART_ADD_KEY);
+      return;
+    }
+    if (pending.productId !== produto.id) return;
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
-
-    let active = true;
+    pendingAddProcessing.current = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (!active || !data.user) return;
-      try {
-        const pending = JSON.parse(saved) as { productId?: number; quantity?: number };
-        if (pending.productId !== produto.id) return;
-        sessionStorage.removeItem(PENDING_CART_ADD_KEY);
-        adicionarProduto(Math.max(1, Number(pending.quantity) || 1));
-      } catch {
-        sessionStorage.removeItem(PENDING_CART_ADD_KEY);
+      if (!data.user) {
+        pendingAddProcessing.current = false;
+        return;
       }
-    });
-
-    return () => { active = false; };
+      sessionStorage.removeItem(PENDING_CART_ADD_KEY);
+      adicionarProduto(Math.max(1, Number(pending.quantity) || 1), pending.color);
+    }).catch(() => { pendingAddProcessing.current = false; });
   }, [produto.id, adicionarProduto]);
 
   const imageIndices = [0, 1, 2];
   const previousImage = () => setImageIndex((current) => (current + imageIndices.length - 1) % imageIndices.length);
   const nextImage = () => setImageIndex((current) => (current + 1) % imageIndices.length);
-  const toggleFavorite = () => {
+  const toggleFavorite = async () => {
     const nextFavorite = !favorito;
+    const supabase = getSupabaseBrowserClient();
+    const { data } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+    if (supabase && data.user) {
+      const result = nextFavorite
+        ? await supabase.from("favoritos").insert({ comprador_id: data.user.id, produto_id: produto.id })
+        : await supabase.from("favoritos").delete().eq("comprador_id", data.user.id).eq("produto_id", produto.id);
+      if (result.error) return;
+    }
     setFavorito(nextFavorite);
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
@@ -174,6 +204,8 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             </Stack>
             <Typography color="text.secondary" sx={{ mt: 2.3, lineHeight: 1.75, maxWidth: 670 }}>{produto.descricao}</Typography>
 
+            {coresDisponiveis.length > 0 && <Box sx={{ mt: 2.2 }}><Typography variant="body2" fontWeight={750} sx={{ mb: .8 }}>Cor: <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>{corSelecionada || "selecione uma opção"}</Box></Typography><Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap" }}>{coresDisponiveis.map((cor) => <Chip key={cor} label={cor} clickable color={corSelecionada === cor ? "primary" : "default"} variant={corSelecionada === cor ? "filled" : "outlined"} onClick={() => setCorSelecionada(cor)} />)}</Stack></Box>}
+
             <Stack direction="row" spacing={1.2} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: 3 }}>
               <Typography variant="h3" sx={{ fontSize: { xs: "2rem", sm: "2.4rem" }, fontWeight: 820, letterSpacing: "-.05em" }}>{moeda(precoAtual)}</Typography>
               {produto.precoDesconto && <Typography variant="h6" color="text.secondary" sx={{ textDecoration: "line-through", fontWeight: 500 }}>{moeda(produto.preco)}</Typography>}
@@ -181,17 +213,17 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             </Stack>
             <Stack direction="row" spacing={.8} sx={{ alignItems: "center", mt: 1 }}>
               <CheckCircleOutlineRounded sx={{ fontSize: 18, color: "success.main" }} />
-              <Typography variant="body2" color="text.secondary">Preço fixo · pagamento presencial na retirada ou entrega</Typography>
+              <Typography variant="body2" color="text.secondary">{typeof estoque === "number" ? `${estoque} ${estoque === 1 ? "unidade disponível" : "unidades disponíveis"} · ` : ""}Preço fixo · pagamento presencial na retirada ou entrega</Typography>
             </Stack>
 
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ mt: 3.2 }}>
               <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", height: 48, px: .5, border: 1, borderColor: "divider", borderRadius: 3, width: { xs: "100%", sm: 136 } }}>
                 <IconButton size="small" aria-label="Diminuir quantidade" disabled={quantidade <= 1} onClick={() => setQuantidade((atual) => Math.max(1, atual - 1))}><RemoveRounded fontSize="small" /></IconButton>
                 <Typography fontWeight={750}>{quantidade}</Typography>
-                <IconButton size="small" aria-label="Aumentar quantidade" onClick={() => setQuantidade((atual) => atual + 1)}><AddRounded fontSize="small" /></IconButton>
+                <IconButton size="small" aria-label="Aumentar quantidade" disabled={typeof estoque === "number" && quantidade >= estoque} onClick={() => setQuantidade((atual) => atual + 1)}><AddRounded fontSize="small" /></IconButton>
               </Stack>
-              <Button fullWidth variant="contained" size="large" startIcon={checkingAuth ? <CircularProgress size={18} color="inherit" /> : <ShoppingBagOutlined />} disabled={checkingAuth} onClick={handleAddToCart} sx={{ borderRadius: 3, minHeight: 48 }}>
-                {checkingAuth ? "Verificando acesso..." : "Adicionar ao carrinho"}
+              <Button fullWidth variant="contained" size="large" startIcon={checkingAuth ? <CircularProgress size={18} color="inherit" /> : <ShoppingBagOutlined />} disabled={checkingAuth || (typeof estoque === "number" && estoque <= 0)} onClick={handleAddToCart} sx={{ borderRadius: 3, minHeight: 48 }}>
+                {checkingAuth ? "Verificando acesso..." : typeof estoque === "number" && estoque <= 0 ? "Sem estoque" : "Adicionar ao carrinho"}
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.3 }}>Retirada ou entrega combinada diretamente com o vendedor.</Typography>

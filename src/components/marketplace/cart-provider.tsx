@@ -2,13 +2,13 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type CartEntry = { productId: number; quantity: number };
+export type CartEntry = { productId: number; quantity: number; color?: string };
 type CartContextValue = {
   items: CartEntry[];
   itemCount: number;
-  addItem: (productId: number, quantity?: number) => void;
-  setQuantity: (productId: number, quantity: number) => void;
-  removeItem: (productId: number) => void;
+  addItem: (productId: number, quantity?: number, color?: string) => void;
+  setQuantity: (productId: number, quantity: number, color?: string) => void;
+  removeItem: (productId: number, color?: string) => void;
   clearCart: () => void;
 };
 
@@ -44,23 +44,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CartContextValue>(() => ({
     items,
     itemCount: items.reduce((total, item) => total + item.quantity, 0),
-    addItem(productId, quantity = 1) {
+    addItem(productId, quantity = 1, color) {
       setItems((current) => {
-        const existing = current.find((item) => item.productId === productId);
+        const existing = current.find((item) => item.productId === productId && item.color === color);
         return existing
-          ? current.map((item) => item.productId === productId ? { ...item, quantity: item.quantity + quantity } : item)
-          : [...current, { productId, quantity }];
+          ? current.map((item) => item.productId === productId && item.color === color ? { ...item, quantity: item.quantity + quantity } : item)
+          : [...current, { productId, quantity, ...(color ? { color } : {}) }];
       });
     },
-    setQuantity(productId, quantity) {
+    setQuantity(productId, quantity, color) {
       if (quantity <= 0) {
-        setItems((current) => current.filter((item) => item.productId !== productId));
+        setItems((current) => current.filter((item) => item.productId !== productId || item.color !== color));
         return;
       }
-      setItems((current) => current.map((item) => item.productId === productId ? { ...item, quantity } : item));
+      setItems((current) => current.map((item) => item.productId === productId && item.color === color ? { ...item, quantity } : item));
     },
-    removeItem(productId) {
-      setItems((current) => current.filter((item) => item.productId !== productId));
+    removeItem(productId, color) {
+      setItems((current) => current.filter((item) => item.productId !== productId || item.color !== color));
     },
     clearCart() {
       setItems([]);
