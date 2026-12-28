@@ -4,13 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import FavoriteBorderRounded from "@mui/icons-material/FavoriteBorderRounded";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import PhotoCameraOutlined from "@mui/icons-material/PhotoCameraOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
-import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -28,6 +29,7 @@ import MarketplaceHeader from "./marketplace-header";
 import ProductArt from "./product-art";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos } from "@/lib/products";
+import { useToast } from "@/components/ui/toast-provider";
 
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
@@ -44,6 +46,20 @@ const sections: Array<{ id: Section; label: string; icon: typeof AccountCircleOu
   { id: "avaliacoes", label: "Minhas avaliações", icon: RateReviewOutlined },
 ];
 
+function formatarTelefone(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (!digits) return "";
+  if (digits.length < 3) return `(${digits}`;
+  const ddd = digits.slice(0, 2);
+  const numero = digits.slice(2);
+  if (digits.length <= 10) {
+    if (numero.length <= 4) return `(${ddd}) ${numero}`;
+    return `(${ddd}) ${numero.slice(0, 4)}-${numero.slice(4)}`;
+  }
+  if (numero.length <= 5) return `(${ddd}) ${numero}`;
+  return `(${ddd}) ${numero.slice(0, 5)}-${numero.slice(5)}`;
+}
+
 export default function MinhaContaView() {
   const [section, setSection] = useState<Section>("dados");
   const [orderFilter, setOrderFilter] = useState("todos");
@@ -51,12 +67,15 @@ export default function MinhaContaView() {
   const [authOpen, setAuthOpen] = useState(true);
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
+  const [fotoPerfil, setFotoPerfil] = useState("");
+  const [fotoUrl, setFotoUrl] = useState("");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [reviews, setReviews] = useState<SavedReview[]>([]);
   const [orders, setOrders] = useState<SavedOrder[]>([]);
   const [catalogo, setCatalogo] = useState(produtos);
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState("");
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const { showToast } = useToast();
 
   useEffect(() => {
     try {
@@ -99,9 +118,17 @@ export default function MinhaContaView() {
           setFavorites(merged);
           localStorage.setItem(FAVORITES_KEY, JSON.stringify(merged));
         })();
-        void supabase.from("perfis").select("nome,telefone").eq("id", current.id).maybeSingle().then(({ data }) => {
-          if (data?.nome) setNome(data.nome);
-          if (data?.telefone) setTelefone(data.telefone);
+        void supabase.from("perfis").select("nome,telefone,foto_perfil").eq("id", current.id).maybeSingle().then(async ({ data }) => {
+          if (!active || !data) return;
+          setNome(data.nome || String(metadata.nome ?? metadata.full_name ?? metadata.name ?? ""));
+          setTelefone(formatarTelefone(data.telefone ?? String(metadata.telefone ?? "")));
+          setFotoPerfil(data.foto_perfil ?? "");
+          if (data.foto_perfil) {
+            const { data: signed } = await supabase.storage.from("fotos-perfil").createSignedUrl(data.foto_perfil, 60 * 60);
+            if (active && signed?.signedUrl) setFotoUrl(signed.signedUrl);
+          } else {
+            setFotoUrl("");
+          }
         });
         void (async () => {
           const { data: orderRows, error } = await supabase.from("pedidos").select("id,codigo,status,forma_entrega,valor_total,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
@@ -140,13 +167,76 @@ export default function MinhaContaView() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     setSaving(true);
-    setFeedback("");
     const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
     const { error: profileError } = currentUser
       ? await supabase.from("perfis").upsert({ id: currentUser.id, nome: nome.trim(), telefone: telefone.trim() })
       : { error: authError ?? new Error("Entre na sua conta para salvar o perfil.") };
     setSaving(false);
-    setFeedback(profileError ? `Não foi possível salvar: ${profileError.message}` : "Seus dados foram atualizados.");
+    if (profileError) showToast("error", `Não foi possível salvar: ${profileError.message}`);
+    else {
+      window.dispatchEvent(new Event("layerup:profile-updated"));
+      showToast("success", "Seus dados foram atualizados.");
+    }
+  };
+
+  const uploadPhoto = async (event: FormEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      showToast("error", "Escolha uma imagem JPG, PNG ou WebP de até 2 MB.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !user) {
+      showToast("error", "Entre na sua conta para atualizar a foto.");
+      return;
+    }
+    setSavingPhoto(true);
+    const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const nextPath = `${user.id}/avatar.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("fotos-perfil").upload(nextPath, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+    if (uploadError) {
+      setSavingPhoto(false);
+      showToast("error", `Não foi possível enviar a foto: ${uploadError.message}`);
+      return;
+    }
+    const { error: profileError } = await supabase.from("perfis").upsert({ id: user.id, nome: nome.trim(), telefone: telefone.trim(), foto_perfil: nextPath });
+    if (profileError) {
+      setSavingPhoto(false);
+      showToast("error", `A imagem foi enviada, mas não foi possível salvar o perfil: ${profileError.message}`);
+      return;
+    }
+    if (fotoPerfil && fotoPerfil !== nextPath) {
+      await supabase.storage.from("fotos-perfil").remove([fotoPerfil]);
+    }
+    const { data: signed, error: signedError } = await supabase.storage.from("fotos-perfil").createSignedUrl(nextPath, 60 * 60);
+    setFotoPerfil(nextPath);
+    if (signed?.signedUrl) setFotoUrl(signed.signedUrl);
+    window.dispatchEvent(new Event("layerup:profile-updated"));
+    setSavingPhoto(false);
+    if (signedError) showToast("warning", `Foto salva. Atualize a página se ela não aparecer: ${signedError.message}`);
+    else showToast("success", "Foto de perfil atualizada.");
+  };
+
+  const removePhoto = async () => {
+    if (!user || !fotoPerfil) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setSavingPhoto(true);
+    const { error: profileError } = await supabase.from("perfis").upsert({ id: user.id, nome: nome.trim(), telefone: telefone.trim(), foto_perfil: "" });
+    if (profileError) {
+      setSavingPhoto(false);
+      showToast("error", `Não foi possível remover a foto: ${profileError.message}`);
+      return;
+    }
+    const { error: removeError } = await supabase.storage.from("fotos-perfil").remove([fotoPerfil]);
+    setFotoPerfil("");
+    setFotoUrl("");
+    window.dispatchEvent(new Event("layerup:profile-updated"));
+    setSavingPhoto(false);
+    if (removeError) showToast("warning", `Foto removida do perfil; não foi possível apagar o arquivo: ${removeError.message}`);
+    else showToast("success", "Foto de perfil removida.");
   };
 
   const removeFavorite = async (id: number) => {
@@ -171,37 +261,50 @@ export default function MinhaContaView() {
             <Typography variant="h1" sx={{ fontSize: { xs: "1.8rem", sm: "2.5rem" }, fontWeight: 850, letterSpacing: "-.055em" }}>Minha conta</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: .6 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography>
           </Box>
-          {user && <Stack direction="row" spacing={.5}>{user.app_metadata?.tipo_perfil === "vendedor" && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Sair</Button></Stack>}
+          {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>{user.app_metadata?.tipo_perfil === "vendedor" && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0, borderColor: "divider", color: "text.secondary", "&:hover": { color: "error.main", borderColor: "error.main", bgcolor: "action.hover" } }}>Sair</Button></Stack>}
         </Stack>
 
         {user ? (
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "250px minmax(0, 1fr)" }, gap: { xs: 2, sm: 3 }, alignItems: "start" }}>
             <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 4, position: { md: "sticky" }, top: { md: 104 } }}>
               <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.2, mb: 1 }}>
-                <Avatar sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
+                <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="body2" fontWeight={800} noWrap>{displayName}</Typography>
                   <Typography variant="caption" color="text.secondary" noWrap>{user.email}</Typography>
                 </Box>
               </Stack>
               <Divider sx={{ mb: 1 }} />
-              <Stack direction={{ xs: "row", md: "column" }} spacing={.5} sx={{ overflowX: { xs: "auto", md: "visible" }, pb: { xs: .5, md: 0 } }}>
+              <Box component="nav" aria-label="Seções da conta" sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: "minmax(0, 1fr)" }, gap: .5, width: "100%", minWidth: 0 }}>
                 {sections.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ flexShrink: 0, justifyContent: "flex-start", borderRadius: 2.5, px: 1.3, minHeight: 44, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "nowrap" }}>{label}</Button>
+                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2.5, px: 1.3, py: 1, minHeight: 44, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.25, "& .MuiButton-startIcon": { mr: 1 } }}>{label}</Button>
                 ))}
-              </Stack>
+              </Box>
             </Paper>
 
             <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3, lg: 4 }, borderRadius: 4, minHeight: 430 }}>
               {section === "dados" && <Box component="form" onSubmit={saveProfile}>
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Dados da conta</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>Mantenha suas informações atualizadas para facilitar o contato sobre pedidos e entregas.</Typography>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: 2, border: 1, borderColor: "divider", borderRadius: 3, maxWidth: 780 }}>
+                  <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ width: 72, height: 72, bgcolor: "secondary.main", color: "primary.main", fontSize: 28, fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="subtitle2" fontWeight={800}>Foto de perfil</Typography>
+                    <Typography variant="caption" color="text.secondary">JPG, PNG ou WebP · até 2 MB</Typography>
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }}>
+                      <Button component="label" variant="outlined" size="small" disabled={savingPhoto} startIcon={<PhotoCameraOutlined />} sx={{ borderRadius: 2 }}>
+                        {savingPhoto ? "Enviando..." : fotoPerfil ? "Trocar foto" : "Adicionar foto"}
+                        <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadPhoto} />
+                      </Button>
+                      {fotoPerfil && <Button size="small" color="inherit" disabled={savingPhoto} onClick={removePhoto} startIcon={<DeleteOutlineRounded />} sx={{ borderRadius: 2 }}>Remover</Button>}
+                    </Stack>
+                  </Box>
+                </Stack>
                 <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, maxWidth: 780 }}>
                   <TextField label="Nome completo" value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="name" fullWidth />
                   <TextField label="E-mail" value={user.email ?? ""} disabled fullWidth helperText="O e-mail de acesso não pode ser alterado aqui." />
-                  <TextField label="Telefone / WhatsApp" value={telefone} onChange={(event) => setTelefone(event.target.value)} autoComplete="tel" fullWidth />
+                  <TextField label="Telefone / WhatsApp" type="tel" value={telefone} onChange={(event) => setTelefone(formatarTelefone(event.target.value))} autoComplete="tel-national" slotProps={{ htmlInput: { inputMode: "tel", maxLength: 15 } }} placeholder="(11) 99999-9999" fullWidth />
                 </Box>
-                {feedback && <Alert severity={feedback.startsWith("Não") ? "error" : "success"} sx={{ mt: 2, maxWidth: 780 }}>{feedback}</Alert>}
                 <Button type="submit" variant="contained" disabled={saving} startIcon={<SaveOutlined />} sx={{ mt: 2.5, borderRadius: 2.5, minHeight: 44, px: 2.5 }}>{saving ? "Salvando..." : "Salvar alterações"}</Button>
               </Box>}
 

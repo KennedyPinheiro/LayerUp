@@ -16,7 +16,6 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -29,6 +28,7 @@ import ScrollReveal from "@/components/ui/scroll-reveal";
 import AuthDialog from "./auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
+import { useToast } from "@/components/ui/toast-provider";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -37,11 +37,10 @@ export default function CartView() {
   const { items, itemCount, setQuantity, removeItem, clearCart } = useCart();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [formaEntrega, setFormaEntrega] = useState("combinar");
-  const [aviso, setAviso] = useState(false);
   const [busca, setBusca] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
-  const [pedidoErro, setPedidoErro] = useState("");
   const [catalogo, setCatalogo] = useState(produtos);
+  const { showToast } = useToast();
 
   useEffect(() => {
     let active = true;
@@ -70,7 +69,7 @@ export default function CartView() {
   const revisarPedido = async () => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setPedidoErro("Não foi possível conectar ao Supabase.");
+      showToast("error", "Não foi possível conectar ao Supabase.");
       return;
     }
     const { data: { user } } = await supabase.auth.getUser();
@@ -84,12 +83,12 @@ export default function CartView() {
       p_itens: linhas.map((item) => ({ productId: item.productId, quantity: item.quantity, color: item.color ?? "" })),
     });
     if (error) {
-      setPedidoErro(`Não foi possível registrar o pedido: ${error.message}`);
+      showToast("error", `Não foi possível registrar o pedido: ${error.message}`);
       return;
     }
     clearCart();
     setCheckoutOpen(false);
-    setAviso(true);
+    showToast("success", "Pedido registrado. O vendedor combinará os próximos passos com você.");
   };
 
   return (
@@ -157,8 +156,6 @@ export default function CartView() {
           <Button variant="contained" onClick={revisarPedido}>Revisar pedido</Button>
         </DialogActions>
       </Dialog>
-      <Snackbar open={aviso} autoHideDuration={3500} onClose={() => setAviso(false)} message="Pedido registrado. O vendedor combinará os próximos passos com você." anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
-      <Snackbar open={Boolean(pedidoErro)} autoHideDuration={5000} onClose={() => setPedidoErro("")} message={pedidoErro} anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void revisarPedido(); }} description="Entre ou crie sua conta para registrar e acompanhar este pedido." />
     </Box>
   );

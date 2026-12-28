@@ -15,8 +15,9 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { Product } from "@/lib/products";
-
-const SAVED_REVIEWS_KEY = "layerup-avaliacoes";
+import AuthDialog from "./auth-dialog";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { useToast } from "@/components/ui/toast-provider";
 
 export default function ProductReviews({ produto }: { produto: Product }) {
   const [avaliacoes, setAvaliacoes] = useState(produto.avaliacoes);
@@ -25,41 +26,64 @@ export default function ProductReviews({ produto }: { produto: Product }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [nota, setNota] = useState<number | null>(0);
   const [comentario, setComentario] = useState("");
+  const [authOpen, setAuthOpen] = useState(false);
+  const { showToast } = useToast();
 
   useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(SAVED_REVIEWS_KEY) ?? "[]");
-      if (Array.isArray(saved)) {
-        const ownReviews = saved.filter((item) => item && item.productId === produto.id && typeof item.rating === "number" && typeof item.comment === "string");
-        if (ownReviews.length) {
-          setAvaliacoes((current) => [
-            ...ownReviews.map((item) => ({ nome: "Você", data: item.date || "agora", avaliacao: item.rating, comentario: item.comment })),
-            ...current.filter((review) => review.nome !== "Você"),
-          ]);
-        }
-      }
-    } catch {
-      localStorage.removeItem(SAVED_REVIEWS_KEY);
-    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let active = true;
+    void (async () => {
+      const [{ data: { user } }, { data: rows, error }] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from("avaliacoes").select("comprador_id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false }),
+      ]);
+      if (!active || error) return;
+      const mapped = (rows ?? []).map((row: { comprador_id: string; nota: number; comentario: string; criado_em: string }) => ({ nome: row.comprador_id === user?.id ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
+      setAvaliacoes(mapped);
+      setQuantidade(mapped.length);
+      setMedia(mapped.length ? Number((mapped.reduce((total, review) => total + review.avaliacao, 0) / mapped.length).toFixed(1)) : 0);
+    })();
+    return () => { active = false; };
   }, [produto.id]);
 
-  const enviarAvaliacao = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const salvarAvaliacao = async () => {
     if (!nota || !comentario.trim()) return;
-
-    setMedia(Number(((media * quantidade + nota) / (quantidade + 1)).toFixed(1)));
-    setQuantidade((atual) => atual + 1);
-    setAvaliacoes((atuais) => [{ nome: "Você", data: "agora", avaliacao: nota, comentario: comentario.trim() }, ...atuais]);
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(SAVED_REVIEWS_KEY) ?? "[]");
-      const current = Array.isArray(saved) ? saved.filter((item) => item && typeof item.productId === "number") : [];
-      localStorage.setItem(SAVED_REVIEWS_KEY, JSON.stringify([{ productId: produto.id, rating: nota, comment: comentario.trim(), date: "agora" }, ...current.filter((item) => item.productId !== produto.id),]));
-    } catch {
-      localStorage.setItem(SAVED_REVIEWS_KEY, JSON.stringify([{ productId: produto.id, rating: nota, comment: comentario.trim(), date: "agora" }]));
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      showToast("error", "Não foi possível conectar ao Supabase.");
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setAuthOpen(true);
+      return;
+    }
+    const { error: saveError } = await supabase.from("avaliacoes").upsert({ produto_id: produto.id, comprador_id: user.id, nota, comentario: comentario.trim() }, { onConflict: "produto_id,comprador_id" });
+    if (saveError) {
+      showToast("error", `Não foi possível salvar a avaliação: ${saveError.message}`);
+      return;
+    }
+    const { data: rows, error: readError } = await supabase.from("avaliacoes").select("comprador_id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false });
+    if (readError) {
+      showToast("warning", `Avaliação salva, mas não foi possível atualizar a lista: ${readError.message}`);
+    } else {
+      showToast("success", "Sua avaliação foi enviada.");
+    }
+    const mapped = (rows ?? []).map((row: { comprador_id: string; nota: number; comentario: string; criado_em: string }) => ({ nome: row.comprador_id === user.id ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
+    if (mapped.length) {
+      setAvaliacoes(mapped);
+      setQuantidade(mapped.length);
+      setMedia(Number((mapped.reduce((total, review) => total + review.avaliacao, 0) / mapped.length).toFixed(1)));
     }
     setDialogOpen(false);
     setNota(0);
     setComentario("");
+  };
+
+  const enviarAvaliacao = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void salvarAvaliacao();
   };
 
   return (
@@ -108,6 +132,7 @@ export default function ProductReviews({ produto }: { produto: Product }) {
           </DialogActions>
         </Box>
       </Dialog>
+      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void salvarAvaliacao(); }} description="Entre ou crie sua conta para registrar sua avaliação." />
     </Paper>
   );
 }

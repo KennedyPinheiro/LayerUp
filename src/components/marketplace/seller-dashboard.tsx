@@ -31,6 +31,7 @@ import ProductArt from "./product-art";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos as produtosBase, type Product } from "@/lib/products";
 import { mapearProdutoBanco, produtoParaBanco, type ProdutoBanco } from "@/lib/catalog";
+import { useToast } from "@/components/ui/toast-provider";
 
 type ManagedProduct = Product & { quantidade: number; cores: string[]; visivel: boolean };
 type ReviewRecord = { productId: number; rating: number; comment: string; date?: string };
@@ -65,7 +66,7 @@ export default function SellerDashboard() {
   const [quantidade, setQuantidade] = useState("1");
   const [cores, setCores] = useState("Lilás, Preto, Branco");
   const [kind, setKind] = useState<Product["kind"]>("vaso");
-  const [feedback, setFeedback] = useState("");
+  const { showToast } = useToast();
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -89,7 +90,7 @@ export default function SellerDashboard() {
       const { data: productRows, error: productError } = await supabase.from("produtos").select("*").eq("vendedor_id", user.id).order("criado_em", { ascending: false });
       if (!active) return;
       if (productError) {
-        setFeedback(`Não foi possível carregar o catálogo do Supabase: ${productError.message}`);
+        showToast("error", `Não foi possível carregar o catálogo do Supabase: ${productError.message}`);
         return;
       }
       let rows = (productRows ?? []) as ProdutoBanco[];
@@ -104,7 +105,7 @@ export default function SellerDashboard() {
         const seeded = await supabase.from("produtos").insert(seedRows).select("*");
         if (!active) return;
         if (seeded.error) {
-          setFeedback(`Não foi possível iniciar o catálogo: ${seeded.error.message}`);
+          showToast("error", `Não foi possível iniciar o catálogo: ${seeded.error.message}`);
           return;
         }
         rows = (seeded.data ?? []) as ProdutoBanco[];
@@ -121,11 +122,10 @@ export default function SellerDashboard() {
       setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
       setRequests((requestRows ?? []).map((request: { id: string; codigo: string; nome_peca: string; descricao: string; medidas_cm: string; status: string; criado_em: string }) => ({ id: request.id, nome: request.nome_peca, descricao: request.descricao, dimensoes: request.medidas_cm, data: new Date(request.criado_em).toLocaleDateString("pt-BR"), status: request.status })));
       setDatabaseConnected(true);
-      setFeedback("");
     };
     void carregarPainel();
     return () => { active = false; };
-  }, [sellerAllowed, user?.id]);
+  }, [sellerAllowed, user?.id, showToast]);
 
   useEffect(() => {
     try {
@@ -168,14 +168,14 @@ export default function SellerDashboard() {
     const updated: ManagedProduct = { ...base, nome: nome.trim(), categoria, preco: parsedPrice, precoDesconto: parsedDiscount, kind, quantidade: parsedQuantity, cores: availableColors, visivel: existing?.visivel ?? true };
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !user?.id || !sellerAllowed) {
-      setFeedback("Entre com a conta vendedora para salvar no Supabase.");
+      showToast("error", "Entre com a conta vendedora para salvar no Supabase.");
       return;
     }
     const result = existing
       ? await supabase.from("produtos").update(produtoParaBanco(updated)).eq("id", editId).eq("vendedor_id", user.id).select("*").single()
       : await supabase.from("produtos").insert({ ...produtoParaBanco(updated), vendedor_id: user.id }).select("*").single();
     if (result.error) {
-      setFeedback(`Não foi possível salvar no Supabase: ${result.error.message}`);
+      showToast("error", `Não foi possível salvar no Supabase: ${result.error.message}`);
       return;
     }
     const savedProduct = mapearProdutoBanco(result.data as ProdutoBanco);
@@ -184,7 +184,7 @@ export default function SellerDashboard() {
     localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
     setFormOpen(false);
     setPanel("produtos");
-    setFeedback(existing ? "Produto atualizado no Supabase." : "Produto cadastrado no Supabase.");
+    showToast("success", existing ? "Produto atualizado no Supabase." : "Produto cadastrado no Supabase.");
   };
 
   const toggleVisibility = async (id: number) => {
@@ -192,14 +192,19 @@ export default function SellerDashboard() {
     if (!product || !user?.id) return;
     const visivel = !product.visivel;
     const supabase = getSupabaseBrowserClient();
-    const { error } = await supabase?.from("produtos").update({ visivel }).eq("id", id).eq("vendedor_id", user.id) ?? { error: new Error("Supabase indisponível") };
+    if (!supabase) {
+      showToast("error", "Não foi possível conectar ao Supabase.");
+      return;
+    }
+    const { error } = await supabase.from("produtos").update({ visivel }).eq("id", id).eq("vendedor_id", user.id);
     if (error) {
-      setFeedback(`Não foi possível alterar a visibilidade: ${error.message}`);
+      showToast("error", `Não foi possível alterar a visibilidade: ${error.message}`);
       return;
     }
     const next = managedProducts.map((item) => item.id === id ? { ...item, visivel } : item);
     setManagedProducts(next);
     localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
+    showToast("success", visivel ? "Produto publicado na loja." : "Produto ocultado da loja.");
   };
 
   return (
@@ -223,7 +228,6 @@ export default function SellerDashboard() {
           </Box>}
 
           {panel === "produtos" && <Stack spacing={1.3}>
-            {feedback && <Alert severity="success" onClose={() => setFeedback("")}>{feedback}</Alert>}
             {managedProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ p: { xs: 1.3, sm: 2 }, borderRadius: 3.5, display: "grid", gridTemplateColumns: { xs: "76px minmax(0,1fr)", sm: "100px minmax(0,1fr) auto" }, gap: { xs: 1.2, sm: 2 }, alignItems: "center", opacity: product.visivel ? 1 : .68 }}>
               <ProductArt kind={product.kind} variant="mini" />
               <Box sx={{ minWidth: 0 }}><Stack direction="row" spacing={.8} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography variant="subtitle2" fontWeight={800}>{product.nome}</Typography><Chip size="small" label={product.visivel ? "Visível" : "Oculto"} color={product.visivel ? "success" : "default"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .4 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}{product.precoDesconto ? <Box component="span" sx={{ ml: .8, textDecoration: "line-through", opacity: .72 }}>R$ {product.preco.toFixed(2).replace(".", ",")}</Box> : null} · estoque {product.quantidade}</Typography><Stack direction="row" spacing={.5} sx={{ mt: .8, flexWrap: "wrap" }}>{product.cores.map((color) => <Chip key={color} size="small" variant="outlined" label={color} />)}</Stack></Box>

@@ -18,7 +18,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Rating from "@mui/material/Rating";
-import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import MarketplaceHeader from "./marketplace-header";
@@ -31,6 +30,7 @@ import ScrollReveal from "@/components/ui/scroll-reveal";
 import type { Product } from "@/lib/products";
 import AuthDialog from "./auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { useToast } from "@/components/ui/toast-provider";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -39,8 +39,6 @@ const FAVORITES_KEY = "layerup-favoritos";
 
 export default function ProductDetailView({ produto }: { produto: Product }) {
   const [quantidade, setQuantidade] = useState(1);
-  const [adicionado, setAdicionado] = useState(false);
-  const [quantidadeAdicionada, setQuantidadeAdicionada] = useState(1);
   const [favorito, setFavorito] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
@@ -48,6 +46,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
   const [corSelecionada, setCorSelecionada] = useState("");
   const pendingAddProcessing = useRef(false);
   const { addItem } = useCart();
+  const { showToast } = useToast();
   const precoAtual = produto.precoDesconto ?? produto.preco;
   const dadosVendedor = produto as Product & { quantidade?: number; cores?: string[] };
   const coresDisponiveis = dadosVendedor.cores ?? [];
@@ -55,9 +54,8 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
 
   const adicionarProduto = useCallback((qtd = quantidade, cor = corSelecionada) => {
     addItem(produto.id, qtd, cor || undefined);
-    setQuantidadeAdicionada(qtd);
-    setAdicionado(true);
-  }, [addItem, corSelecionada, produto.id, quantidade]);
+    showToast("success", `${qtd} ${qtd === 1 ? "unidade adicionada" : "unidades adicionadas"} ao carrinho.`);
+  }, [addItem, corSelecionada, produto.id, quantidade, showToast]);
 
   const handleAddToCart = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -235,7 +233,6 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
           <ScrollReveal><Box id="avaliacoes" sx={{ scrollMarginTop: 100 }}><ProductReviews produto={produto} /></Box></ScrollReveal>
         </Box>
       </Container>
-      <Snackbar open={adicionado} autoHideDuration={2500} onClose={() => setAdicionado(false)} message={`${quantidadeAdicionada} ${quantidadeAdicionada === 1 ? "unidade adicionada" : "unidades adicionadas"} ao carrinho`} anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={addAfterLogin} description="Entre ou crie sua conta para adicionar este produto ao carrinho." />
       <MarketplaceFooter />
     </Box>

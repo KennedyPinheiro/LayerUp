@@ -14,11 +14,9 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import Alert from "@mui/material/Alert";
 import MarketplaceHeader from "./marketplace-header";
 import CustomOrderCard from "./custom-order-card";
 import ProductCard from "./product-card";
@@ -30,6 +28,7 @@ import ScrollReveal from "@/components/ui/scroll-reveal";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 import AuthDialog from "./auth-dialog";
+import { useToast } from "@/components/ui/toast-provider";
 
 const categorias = ["Todos", "Decoração", "Casa e iluminação", "Organização", "Acessórios"];
 
@@ -38,11 +37,9 @@ export default function MarketplaceView() {
   const [categoria, setCategoria] = useState("Todos");
   const [catalogo, setCatalogo] = useState(produtos);
   const { addItem } = useCart();
-  const [avisoCarrinho, setAvisoCarrinho] = useState(false);
+  const { showToast } = useToast();
   const [modalEncomenda, setModalEncomenda] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [encomendaEnviada, setEncomendaEnviada] = useState(false);
-  const [encomendaErro, setEncomendaErro] = useState("");
   const [nomePeca, setNomePeca] = useState("");
   const [descricaoPeca, setDescricaoPeca] = useState("");
   const [dimensoes, setDimensoes] = useState("");
@@ -69,10 +66,9 @@ export default function MarketplaceView() {
   }), [busca, categoria, catalogo]);
 
   const enviarEncomenda = async () => {
-    setEncomendaErro("");
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setEncomendaErro("Configure o Supabase para enviar uma encomenda.");
+      showToast("error", "Configure o Supabase para enviar uma encomenda.");
       return;
     }
     const { data: { user } } = await supabase.auth.getUser();
@@ -83,7 +79,7 @@ export default function MarketplaceView() {
     }
     const { data: sellerId, error: sellerError } = await supabase.rpc("layerup_vendedor_principal_id");
     if (sellerError || !sellerId) {
-      setEncomendaErro("Não foi possível localizar a conta principal do vendedor.");
+      showToast("error", "Não foi possível localizar a conta principal do vendedor.");
       return;
     }
     const { error } = await supabase.from("encomendas_personalizadas").insert({
@@ -96,11 +92,11 @@ export default function MarketplaceView() {
       forma_entrega: formaEntrega,
     });
     if (error) {
-      setEncomendaErro(`Não foi possível enviar a solicitação: ${error.message}`);
+      showToast("error", `Não foi possível enviar a solicitação: ${error.message}`);
       return;
     }
     setModalEncomenda(false);
-    setEncomendaEnviada(true);
+    showToast("success", "Solicitação registrada. Ela está aguardando orçamento do vendedor.");
     setNomePeca("");
     setDescricaoPeca("");
     setDimensoes("");
@@ -138,7 +134,7 @@ export default function MarketplaceView() {
             {categorias.map((item) => <Chip key={item} label={item} onClick={() => setCategoria(item)} variant={categoria === item ? "filled" : "outlined"} color={categoria === item ? "primary" : "default"} sx={{ fontWeight: categoria === item ? 700 : 550, borderColor: "divider", flexShrink: 0, height: 37, px: .4 }} />)}
           </Stack>
           {produtosFiltrados.length ? <Box className="layerup-stagger" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))", lg: "repeat(5, minmax(0, 1fr))", xl: "repeat(6, minmax(0, 1fr))" }, gap: { xs: 1.1, sm: 1.7, md: 2, lg: 2.2 } }}>
-            {produtosFiltrados.map((produto) => <ProductCard key={produto.id} produto={produto} onAdicionar={() => { const cores = (produto as typeof produto & { cores?: string[] }).cores; addItem(produto.id, 1, cores?.[0]); setAvisoCarrinho(true); }} />)}
+            {produtosFiltrados.map((produto) => <ProductCard key={produto.id} produto={produto} onAdicionar={() => { const cores = (produto as typeof produto & { cores?: string[] }).cores; addItem(produto.id, 1, cores?.[0]); showToast("success", "Produto adicionado ao carrinho."); }} />)}
           </Box> : <Paper variant="outlined" sx={{ p: 5, textAlign: "center", borderStyle: "dashed" }}><Typography color="text.secondary">Nenhum produto encontrado para essa busca.</Typography><Button startIcon={<RestartAltRounded />} onClick={() => { setBusca(""); setCategoria("Todos"); }} sx={{ mt: 1 }}>Limpar filtros</Button></Paper>}
         </Box>
 
@@ -151,7 +147,6 @@ export default function MarketplaceView() {
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>O vendedor analisa as medidas, confirma a viabilidade e combina o preço com você pelo chat.</Typography>
           <Stack spacing={2}>
-            {encomendaErro && <Alert severity="error">{encomendaErro}</Alert>}
             <TextField label="O que você gostaria de criar?" value={nomePeca} onChange={(event) => setNomePeca(event.target.value)} fullWidth />
             <TextField label="Descreva sua ideia" value={descricaoPeca} onChange={(event) => setDescricaoPeca(event.target.value)} multiline minRows={3} fullWidth />
             <TextField label="Medidas aproximadas (cm)" value={dimensoes} onChange={(event) => setDimensoes(event.target.value)} placeholder="Largura × profundidade × altura" fullWidth />
@@ -161,8 +156,6 @@ export default function MarketplaceView() {
         </DialogContent>
         <DialogActions sx={{ p: 2.5, pt: 0 }}><Button onClick={() => setModalEncomenda(false)} color="inherit">Cancelar</Button><Button variant="contained" disabled={!nomePeca.trim() || !descricaoPeca.trim()} onClick={enviarEncomenda}>Enviar solicitação</Button></DialogActions>
       </Dialog>
-      <Snackbar open={avisoCarrinho} autoHideDuration={2200} onClose={() => setAvisoCarrinho(false)} message="Produto adicionado ao carrinho" anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
-      <Snackbar open={encomendaEnviada} autoHideDuration={3500} onClose={() => setEncomendaEnviada(false)} message="Solicitação registrada no Supabase · aguardando orçamento" anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void enviarEncomenda(); }} description="Entre ou crie sua conta para enviar sua encomenda personalizada." />
       <MarketplaceFooter />
     </Box>

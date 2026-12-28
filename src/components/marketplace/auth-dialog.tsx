@@ -6,7 +6,6 @@ import Google from "@mui/icons-material/Google";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import AlternateEmailRounded from "@mui/icons-material/AlternateEmailRounded";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -21,6 +20,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
+import { useToast } from "@/components/ui/toast-provider";
 
 type AuthDialogProps = { open: boolean; onClose: () => void; onAuthenticated?: () => void; description?: string };
 type AuthMode = "entrar" | "cadastro";
@@ -28,6 +28,7 @@ type AuthMode = "entrar" | "cadastro";
 export default function AuthDialog({ open, onClose, onAuthenticated, description }: AuthDialogProps) {
   const router = useRouter();
   const { mode } = useThemeMode();
+  const { showToast } = useToast();
   const [modo, setModo] = useState<AuthMode>("entrar");
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -35,18 +36,16 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
-  const [sucesso, setSucesso] = useState("");
 
   const limparMensagens = () => {
     setErro("");
-    setSucesso("");
   };
 
   const entrarComGoogle = async () => {
     limparMensagens();
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setErro("Configure as variáveis do Supabase para ativar o login.");
+      showToast("error", "Configure as variáveis do Supabase para ativar o login.");
       return;
     }
 
@@ -57,7 +56,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
       options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     if (authError) {
-      setErro(authError.message);
+      showToast("error", authError.message);
       setCarregando(false);
     }
   };
@@ -72,7 +71,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setErro("Configure as variáveis do Supabase para ativar o login.");
+      showToast("error", "Configure as variáveis do Supabase para ativar o login.");
       return;
     }
 
@@ -93,12 +92,13 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
       const message = result.error.message.toLowerCase().includes("invalid login credentials")
         ? "E-mail ou senha incorretos. Confira os dados e tente novamente."
         : result.error.message;
-      setErro(message);
+      setErro("");
+      showToast("error", message);
       return;
     }
 
     if (modo === "cadastro" && !result.data.session) {
-      setSucesso("Conta criada. Confira seu e-mail para confirmar o cadastro.");
+      showToast("success", "Conta criada. Confira seu e-mail para confirmar o cadastro.");
       return;
     }
 
@@ -139,8 +139,6 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
             <TextField label="E-mail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required fullWidth slotProps={{ input: { startAdornment: <InputAdornment position="start"><AlternateEmailRounded fontSize="small" /></InputAdornment> } }} />
             <TextField label="Senha" type="password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete={modo === "entrar" ? "current-password" : "new-password"} slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth />
             {modo === "cadastro" && <TextField label="Confirmar senha" type="password" value={confirmarSenha} onChange={(event) => setConfirmarSenha(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth error={Boolean(erro && senha !== confirmarSenha)} helperText={erro && senha !== confirmarSenha ? "As senhas precisam ser iguais." : " "} />}
-            {erro && <Alert severity="error" sx={{ borderRadius: 2 }}>{erro}</Alert>}
-            {sucesso && <Alert severity="success" sx={{ borderRadius: 2 }}>{sucesso}</Alert>}
             <Button type="submit" fullWidth variant="contained" disabled={carregando} sx={{ minHeight: 46, borderRadius: 2.5, fontWeight: 800 }}>
               {carregando ? <CircularProgress size={22} color="inherit" /> : modo === "entrar" ? "Entrar" : "Criar minha conta"}
             </Button>

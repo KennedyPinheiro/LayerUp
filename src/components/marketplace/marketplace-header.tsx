@@ -10,6 +10,7 @@ import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import Box from "@mui/material/Box";
+import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -46,6 +47,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Decoração");
   const [authOpen, setAuthOpen] = useState(false);
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
+  const [fotoUsuario, setFotoUsuario] = useState("");
   const categoryMenuOpen = Boolean(categoryAnchor);
 
   const closeCategoryMenu = () => setCategoryAnchor(null);
@@ -54,15 +56,43 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
-    const definirNome = (user: { email?: string; user_metadata?: Record<string, unknown> } | null) => {
+    let active = true;
+    let profileRequest = 0;
+    let currentUser: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
+    const definirUsuario = (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      currentUser = user;
+      const request = ++profileRequest;
       const metadataName = user?.user_metadata?.nome ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name;
       const userName = typeof metadataName === "string" ? metadataName : user?.email?.split("@")[0];
       setNomeUsuario(userName?.split(" ")[0] ?? null);
+      if (!user) {
+        setFotoUsuario("");
+        return;
+      }
+      void (async () => {
+        const { data: profile } = await supabase.from("perfis").select("nome,foto_perfil").eq("id", user.id).maybeSingle();
+        if (!active || request !== profileRequest) return;
+        if (profile?.nome.trim()) setNomeUsuario(profile.nome.trim().split(" ")[0]);
+        if (!profile?.foto_perfil) {
+          setFotoUsuario("");
+          return;
+        }
+        const { data: signed } = await supabase.storage.from("fotos-perfil").createSignedUrl(profile.foto_perfil, 60 * 60);
+        if (active && request === profileRequest) setFotoUsuario(signed?.signedUrl ?? "");
+      })();
     };
 
-    void supabase.auth.getUser().then(({ data }) => definirNome(data.user));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => definirNome(session?.user ?? null));
-    return () => subscription.unsubscribe();
+    void supabase.auth.getUser().then(({ data }) => definirUsuario(data.user));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setTimeout(() => definirUsuario(session?.user ?? null), 0);
+    });
+    const refreshProfile = () => { if (currentUser) definirUsuario(currentUser); };
+    window.addEventListener("layerup:profile-updated", refreshProfile);
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      window.removeEventListener("layerup:profile-updated", refreshProfile);
+    };
   }, []);
 
   return (
@@ -95,7 +125,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
           </IconButton>
         </Stack>
         <Button component={Link} href={nomeUsuario ? "/minha-conta" : "#entrar"} color="inherit" onClick={(event) => { if (!nomeUsuario) { event.preventDefault(); setAuthOpen(true); } }} sx={{ gridColumn: 4, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
-          <Box sx={{ width: 34, height: 34, borderRadius: "50%", bgcolor: "secondary.main", color: "primary.main", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>L</Box>
+          <Avatar src={fotoUsuario || undefined} alt={nomeUsuario ? `Foto de ${nomeUsuario}` : "Conta LayerUp"} sx={{ width: 34, height: 34, bgcolor: "secondary.main", color: "primary.main", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
           <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
             <Typography variant="caption" color="text.secondary" display="block">Olá, {nomeUsuario ?? "visitante"}</Typography>
             <Typography variant="body2" fontWeight={750}>{nomeUsuario ? "Minha conta" : "Entre ou cadastre-se"}</Typography>

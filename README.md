@@ -6,7 +6,7 @@ Marketplace responsivo para produtos impressos em 3D. A experiência atual tem u
 
 - Loja com busca, categorias, ofertas e produtos em destaque.
 - Página de produto com detalhes, galeria, seleção de cor, estoque, favoritos e avaliações.
-- Carrinho com quantidade e cor por item. O fluxo de pedido solicita login e registra o pedido localmente; pagamento e entrega são combinados presencialmente.
+- Carrinho com quantidade e cor por item. No checkout, o pedido é validado e gravado no Supabase; pagamento e entrega são combinados presencialmente.
 - Login e criação de conta por e-mail e Google usando Supabase Auth.
 - Área **Minha conta** com dados, compras, favoritos e avaliações.
 - Painel do vendedor em `/painel-vendedor`, com cadastro e edição de produtos, preço promocional, estoque, cores, visibilidade, avaliações e solicitações personalizadas.
@@ -14,9 +14,9 @@ Marketplace responsivo para produtos impressos em 3D. A experiência atual tem u
 
 ## Estado dos dados
 
-O Supabase está preparado para autenticação. Existe uma primeira migração SQL em `supabase/migrations/`, mas ela ainda não foi aplicada a um projeto remoto. **Catálogo gerenciado, carrinho, pedidos, favoritos, avaliações feitas na loja e solicitações personalizadas ainda usam `localStorage` no navegador.** Esses dados não são compartilhados entre dispositivos e não são gravados no banco Supabase.
+O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil e histórico de pedidos usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e salva o pedido. A primeira migração (`20261228000000`) já foi aplicada ao projeto remoto. As migrações seguintes adicionam favoritos/checkout (`20261228010000`), criação automática de perfil (`20261228020000`) e foto com Storage privado (`20261228030000`); aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
 
-O painel do vendedor só é exibido para uma sessão com `app_metadata.tipo_perfil` igual a `vendedor`. O papel deve ser atribuído à conta principal por um processo administrativo confiável. Essa verificação no frontend não substitui políticas RLS: antes de usar o painel em produção, aplique a migração e conecte as telas às tabelas do Supabase.
+O painel do vendedor só é exibido para uma sessão com `app_metadata.tipo_perfil` igual a `vendedor`. Atribua o papel à conta principal por um processo administrativo confiável, nunca pelo cadastro público. As políticas RLS também verificam esse papel no banco.
 
 O carrinho e as telas de produto usam ilustrações locais de demonstração. Upload e armazenamento de fotos reais de produtos ainda não estão implementados.
 
@@ -24,12 +24,12 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 
 | Chave | Dados |
 | --- | --- |
-| `layerup-carrinho` | Itens, quantidades e cores do carrinho |
-| `layerup-vendedor-produtos` | Catálogo e controles de visibilidade do painel |
-| `layerup-favoritos` | IDs dos produtos favoritados |
-| `layerup-avaliacoes` | Avaliações enviadas na interface |
-| `layerup-pedidos` | Pedidos criados pelo fluxo atual |
-| `layerup-encomendas-personalizadas` | Solicitações de peças personalizadas |
+| `layerup-carrinho` | Itens, quantidades e cores até o checkout |
+| `layerup-vendedor-produtos` | Cache e dados de demonstração legados |
+| `layerup-favoritos` | Cache e migração de favoritos antigos para a conta autenticada |
+| `layerup-avaliacoes` | Chave legada; novas avaliações vão ao Supabase |
+| `layerup-pedidos` | Chave legada; novos pedidos vão ao Supabase |
+| `layerup-encomendas-personalizadas` | Chave legada; novas solicitações vão ao Supabase |
 
 ## Rotas
 
@@ -38,7 +38,7 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 | `/` | Loja e catálogo |
 | `/produto/[id]` | Detalhe do produto |
 | `/carrinho` | Carrinho e registro do pedido |
-| `/minha-conta` | Perfil do comprador e histórico local |
+| `/minha-conta` | Perfil do comprador e histórico de pedidos |
 | `/painel-vendedor` | Ferramentas da conta principal do vendedor |
 | `/auth/callback` | Retorno de autenticação do Supabase |
 
@@ -111,4 +111,4 @@ O painel mostra a área de notificações de encomendas, mas **o envio automáti
 
 ## Deploy
 
-O projeto pode ser implantado em um ambiente que suporte Next.js. Configure as mesmas variáveis do Supabase no ambiente de produção e acrescente a URL pública de callback às URLs permitidas no Supabase e no provedor OAuth. O painel de vendedor não deve ser publicado com operações de banco até que as tabelas e políticas RLS estejam prontas.
+O projeto pode ser implantado em um ambiente que suporte Next.js. Configure as mesmas variáveis do Supabase no ambiente de produção e acrescente a URL pública de callback às URLs permitidas no Supabase e no provedor OAuth. Aplique todas as migrações pendentes e configure a conta principal com o papel de vendedor antes de operar o painel.

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { ThemeModeProvider } from "@/components/theme/theme-mode-provider";
 import { CartProvider } from "@/components/marketplace/cart-provider";
+import { ToastProvider } from "@/components/ui/toast-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,7 +30,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <ThemeModeProvider>
-            <CartProvider>{children}</CartProvider>
+            <ToastProvider>
+              <CartProvider>{children}</CartProvider>
+            </ToastProvider>
           </ThemeModeProvider>
         </AppRouterCacheProvider>
       </body>
