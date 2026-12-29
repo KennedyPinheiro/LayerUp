@@ -1,8 +1,16 @@
+@layer theme, base, mui, components, utilities;
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8f7fb;
+  --foreground: #201d29;
+  color-scheme: light;
+}
+
+:root[data-layerup-theme="dark"] {
+  --background: #111014;
+  --foreground: #f4f0fa;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -12,15 +20,149 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@keyframes layerup-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.layerup-enter {
+  animation: layerup-fade-up 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.layerup-stagger > * {
+  animation: layerup-fade-up 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.layerup-stagger > :nth-child(2) { animation-delay: 45ms; }
+.layerup-stagger > :nth-child(3) { animation-delay: 90ms; }
+.layerup-stagger > :nth-child(4) { animation-delay: 135ms; }
+.layerup-stagger > :nth-child(5) { animation-delay: 180ms; }
+.layerup-stagger > :nth-child(6) { animation-delay: 225ms; }
+
+@keyframes layerup-reveal {
+  from { opacity: 0; transform: translateY(18px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes layerup-gentle-drift {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -8px; }
+}
+
+@keyframes layerup-orbit-drift {
+  0%, 100% { transform: rotate(-18deg) translateY(0); }
+  50% { transform: rotate(-15deg) translateY(-7px); }
+}
+
+@keyframes layerup-arrow-forward {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+
+@keyframes layerup-arrow-down {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+@keyframes layerup-gallery-swap {
+  from { opacity: .55; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.layerup-gallery-swap {
+  animation: layerup-gallery-swap 240ms ease-out both;
+}
+
+.layerup-reveal-pending {
+  opacity: 0;
+  transform: translateY(18px) scale(.99);
+}
+
+.layerup-reveal-visible {
+  animation: layerup-reveal 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.layerup-float {
+  animation: layerup-gentle-drift 6s ease-in-out infinite;
+}
+
+.layerup-orbit-drift {
+  animation: layerup-orbit-drift 8s ease-in-out infinite;
+}
+
+.layerup-step-arrow {
+  animation: layerup-arrow-forward 1.8s ease-in-out infinite;
+}
+
+.MuiChip-root:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(55, 37, 88, .08);
+}
+
+.MuiButton-root:not(:disabled),
+.MuiIconButton-root:not(:disabled),
+.MuiChip-root {
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.MuiButton-root:not(:disabled):hover,
+.MuiIconButton-root:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.MuiButton-root:not(:disabled):active,
+.MuiIconButton-root:not(:disabled):active {
+  transform: scale(.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layerup-enter,
+  .layerup-stagger > *,
+  .layerup-reveal-pending,
+  .layerup-reveal-visible,
+  .layerup-float,
+  .layerup-orbit-drift {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    translate: none;
+  }
+
+  .layerup-gallery-swap {
+    animation: none;
+  }
+
+  .layerup-step-arrow {
+    animation: none;
+  }
+
+  .MuiButton-root:not(:disabled),
+  .MuiIconButton-root:not(:disabled),
+  .MuiChip-root {
+    transition: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .layerup-step-arrow {
+    animation-name: layerup-arrow-down;
+  }
 }
