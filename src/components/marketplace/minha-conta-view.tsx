@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import FavoriteBorderRounded from "@mui/icons-material/FavoriteBorderRounded";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import LockResetOutlined from "@mui/icons-material/LockResetOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import PhotoCameraOutlined from "@mui/icons-material/PhotoCameraOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
@@ -27,6 +29,7 @@ import AuthDialog from "./auth-dialog";
 import MarketplaceFooter from "./marketplace-footer";
 import MarketplaceHeader from "./marketplace-header";
 import ProductArt from "./product-art";
+import { urlImagemProduto } from "@/lib/product-images";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos } from "@/lib/products";
 import { useToast } from "@/components/ui/toast-provider";
@@ -76,7 +79,12 @@ export default function MinhaContaView() {
   const [catalogo, setCatalogo] = useState(produtos);
   const [saving, setSaving] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [senhaAtual, setSenhaAtual] = useState("");
+  const [senhaNova, setSenhaNova] = useState("");
+  const [confirmarSenhaNova, setConfirmarSenhaNova] = useState("");
   const { showToast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     try {
@@ -181,6 +189,48 @@ export default function MinhaContaView() {
     }
   };
 
+  const changePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!user) {
+      showToast("error", "Entre na sua conta para trocar a senha.");
+      return;
+    }
+    if (!senhaAtual || !senhaNova || !confirmarSenhaNova) {
+      showToast("error", "Preencha os três campos de senha.");
+      return;
+    }
+    if (senhaNova !== confirmarSenhaNova) {
+      showToast("error", "A nova senha e a confirmação não coincidem.");
+      return;
+    }
+    if (senhaNova.length < 8) {
+      showToast("error", "A nova senha precisa ter pelo menos 8 caracteres.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      showToast("error", "Não foi possível conectar ao Supabase.");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: senhaNova, current_password: senhaAtual });
+      if (error) {
+        showToast("error", `Não foi possível trocar a senha: ${error.message}`);
+        return;
+      }
+      setSenhaAtual("");
+      setSenhaNova("");
+      setConfirmarSenhaNova("");
+      showToast("success", "Sua senha foi alterada.");
+    } catch {
+      showToast("error", "Não foi possível trocar a senha agora. Tente novamente.");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const uploadPhoto = async (event: FormEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -250,9 +300,12 @@ export default function MinhaContaView() {
   };
 
   const signOut = async () => {
-    await getSupabaseBrowserClient()?.auth.signOut();
+    const { error } = await getSupabaseBrowserClient()?.auth.signOut() ?? { error: null };
     setUser(null);
-    setAuthOpen(true);
+    if (error) showToast("error", `Não foi possível encerrar a sessão: ${error.message}`);
+    else showToast("success", "Você saiu da sua conta.");
+    router.replace("/");
+    router.refresh();
   };
 
   return (
@@ -286,7 +339,8 @@ export default function MinhaContaView() {
             </Paper>
 
             <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3, lg: 4 }, borderRadius: 4, minHeight: 430 }}>
-              {section === "dados" && <Box component="form" onSubmit={saveProfile}>
+              {section === "dados" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 3, lg: 4 }, alignItems: "start" }}>
+                <Box component="form" onSubmit={saveProfile}>
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Dados da conta</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>Mantenha suas informações atualizadas para facilitar o contato sobre pedidos e entregas.</Typography>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: 2, border: 1, borderColor: "divider", borderRadius: 3, maxWidth: 780 }}>
@@ -309,6 +363,19 @@ export default function MinhaContaView() {
                   <TextField label="Telefone / WhatsApp" type="tel" value={telefone} onChange={(event) => setTelefone(formatarTelefone(event.target.value))} autoComplete="tel-national" slotProps={{ htmlInput: { inputMode: "tel", maxLength: 15 } }} placeholder="(11) 99999-9999" fullWidth />
                 </Box>
                 <Button type="submit" variant="contained" disabled={saving} startIcon={<SaveOutlined />} sx={{ mt: 2.5, borderRadius: 2.5, minHeight: 44, px: 2.5 }}>{saving ? "Salvando..." : "Salvar alterações"}</Button>
+                </Box>
+
+                <Box component="form" onSubmit={changePassword} sx={{ minWidth: 0, pt: { xs: 3, md: 0 }, borderTop: { xs: 1, md: 0 }, borderColor: "divider" }}>
+                <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Segurança da conta</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 2.5 }}>Informe sua senha atual e escolha uma nova senha com pelo menos 8 caracteres.</Typography>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2, maxWidth: 780 }}>
+                  <TextField label="Senha atual" type="password" value={senhaAtual} onChange={(event) => setSenhaAtual(event.target.value)} autoComplete="current-password" required fullWidth />
+                  <Box sx={{ display: { xs: "none", sm: "block" } }} />
+                  <TextField label="Nova senha" type="password" value={senhaNova} onChange={(event) => setSenhaNova(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 8 } }} required fullWidth />
+                  <TextField label="Confirme a nova senha" type="password" value={confirmarSenhaNova} onChange={(event) => setConfirmarSenhaNova(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 8 } }} required fullWidth />
+                </Box>
+                <Button type="submit" variant="outlined" disabled={savingPassword} startIcon={<LockResetOutlined />} sx={{ mt: 2.5, borderRadius: 2.5, minHeight: 44, px: 2.5 }}>{savingPassword ? "Alterando..." : "Trocar senha"}</Button>
+                </Box>
               </Box>}
 
               {section === "compras" && <Box>
@@ -346,7 +413,7 @@ export default function MinhaContaView() {
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>{favoritesProducts.length} {favoritesProducts.length === 1 ? "produto salvo" : "produtos salvos"} para ver depois.</Typography>
                 {favoritesProducts.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
                   {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}><ProductArt kind={product.kind} variant="card" /><Typography variant="body2" fontWeight={750} sx={{ px: .4, pt: 1, minHeight: 42 }}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" fontWeight={800} sx={{ px: .4, pb: .5 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
+                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1.2 / 1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" fontWeight={750} sx={{ px: .4, pt: 1, minHeight: 42 }}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" fontWeight={800} sx={{ px: .4, pb: .5 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
                     <Button fullWidth size="small" color="inherit" onClick={() => removeFavorite(product.id)} sx={{ borderTop: 1, borderColor: "divider", borderRadius: 0 }}>Remover</Button>
                   </Paper>)}
                 </Box> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><FavoriteBorderRounded sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" fontWeight={800}>Sua lista está vazia</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 1.5 }}>Toque no coração de um produto para guardá-lo aqui.</Typography><Button component={Link} href="/#catalogo">Ver produtos</Button></Box>}

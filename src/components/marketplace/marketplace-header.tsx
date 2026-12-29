@@ -34,17 +34,24 @@ type MarketplaceHeaderProps = {
 };
 
 const categoriasMenu = {
-  Decoração: ["Vasos", "Peças decorativas", "Presentes", "Encomendas personalizadas"],
-  "Casa e iluminação": ["Luminárias", "Acessórios para casa", "Peças de mesa", "Encomendas personalizadas"],
-  Organização: ["Organizadores", "Porta-canetas", "Acessórios de mesa", "Encomendas personalizadas"],
-  Acessórios: ["Suportes", "Acessórios de mesa", "Peças funcionais", "Encomendas personalizadas"],
+  Acessórios: ["Chaveiros", "Suportes", "Peças funcionais", "Encomendas personalizadas"],
+  Colecionáveis: ["Action figures", "Peças articuladas", "Encomendas personalizadas"],
+  Personalizados: ["Luminárias com nome", "Peças sob medida", "Encomendas personalizadas"],
+  Natal: ["Kits natalinos", "Enfeites sazonais", "Encomendas personalizadas"],
+  Halloween: ["Chaveiros temáticos", "Miniaturas assustadoras", "Encomendas personalizadas"],
+  "Dia dos Namorados": ["Presentes para casais", "Chaveiros personalizados", "Encomendas personalizadas"],
+  "Dia das Mães": ["Lembranças personalizadas", "Presentes afetivos", "Encomendas personalizadas"],
+  "Dia dos Pais": ["Presentes personalizados", "Acessórios úteis", "Encomendas personalizadas"],
+  Páscoa: ["Miniaturas temáticas", "Lembranças de Páscoa", "Encomendas personalizadas"],
+  Aniversário: ["Lembrancinhas", "Topo de bolo", "Encomendas personalizadas"],
+  Formatura: ["Lembranças de formatura", "Miniaturas personalizadas", "Encomendas personalizadas"],
 };
 
 export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceHeaderProps) {
   const { mode, toggleMode } = useThemeMode();
   const { itemCount } = useCart();
   const [categoryAnchor, setCategoryAnchor] = useState<HTMLElement | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Decoração");
+  const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Acessórios");
   const [authOpen, setAuthOpen] = useState(false);
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [fotoUsuario, setFotoUsuario] = useState("");

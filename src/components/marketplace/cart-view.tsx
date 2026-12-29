@@ -57,12 +57,17 @@ export default function CartView() {
     }
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
-      void supabase.from("produtos").select("*").eq("visivel", true).then(({ data, error }) => {
-        if (active && !error) setCatalogo((data ?? []).map((row: ProdutoBanco) => mapearProdutoBanco(row)));
+      void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }).then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          showToast("error", `Não foi possível carregar os produtos do carrinho: ${error.message}`);
+          return;
+        }
+        setCatalogo(((data ?? []) as ProdutoBanco[]).map(mapearProdutoBanco));
       });
     }
     return () => { active = false; };
-  }, []);
+  }, [showToast]);
 
   const linhas = useMemo(() => items.flatMap((item) => {
     const produto = catalogo.find((candidate) => candidate.id === item.productId);

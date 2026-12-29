@@ -16,6 +16,7 @@ export type ProdutoBanco = {
   dimensoes: string;
   acabamento: string;
   visivel: boolean;
+  imagens?: string[] | null;
 };
 
 export type ProdutoGerenciado = Product & {
@@ -37,6 +38,7 @@ export function mapearProdutoBanco(row: ProdutoBanco): ProdutoGerenciado {
     quantidade: Number(row.quantidade),
     cores: Array.isArray(row.cores) ? row.cores : [],
     kind: row.tipo,
+    imagens: Array.isArray(row.imagens) ? row.imagens : [],
     ...(row.etiqueta ? { tag: row.etiqueta } : {}),
     material: row.material ?? "",
     dimensoes: row.dimensoes ?? "",
@@ -62,6 +64,7 @@ export function produtoParaBanco(product: Product & { quantidade: number; cores:
     material: product.material,
     dimensoes: product.dimensoes,
     acabamento: product.acabamento,
+    imagens: product.imagens ?? [],
     visivel: product.visivel ?? true,
   };
 }

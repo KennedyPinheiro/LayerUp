@@ -18,6 +18,7 @@ import Typography from "@mui/material/Typography";
 import AuthDialog from "./auth-dialog";
 import MarketplaceFooter from "./marketplace-footer";
 import MarketplaceHeader from "./marketplace-header";
+import WhatsappConnectionCard from "./whatsapp-connection-card";
 import { useToast } from "@/components/ui/toast-provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -124,7 +125,8 @@ export default function AdminDashboard() {
         </Stack>
 
         {!adminReady ? <Paper variant="outlined" sx={{ p: 3, borderRadius: 4 }}>Verificando acesso…</Paper> : !user ? <Paper variant="outlined" sx={{ p: 4, borderRadius: 4, textAlign: "center" }}><AdminPanelSettingsOutlined sx={{ fontSize: 42, color: "primary.main" }} /><Typography variant="h6" fontWeight={800} sx={{ mt: 1 }}>Entre com a conta Admin</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Esta área gerencia quem pode vender na LayerUp.</Typography><Button onClick={() => setAuthOpen(true)} variant="contained" sx={{ mt: 2 }}>Entrar</Button></Paper> : user.app_metadata?.tipo_perfil !== "admin" ? <Alert severity="error" sx={{ borderRadius: 3 }}>Sua conta não tem acesso à administração do LayerUp.</Alert> : <Stack spacing={2.5}>
-          <Paper component="form" onSubmit={cadastrarVendedor} variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3.5 }}>
+          <WhatsappConnectionCard />
+          <Paper component="form" onSubmit={cadastrarVendedor} variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}>
             <Typography variant="h6" fontWeight={800}>Adicionar vendedor</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>A pessoa precisa criar a conta LayerUp com esse e-mail antes de receber acesso.</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ maxWidth: 720 }}>
@@ -133,13 +135,13 @@ export default function AdminDashboard() {
             </Stack>
           </Paper>
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3.5 }}>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}>
             <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1.5 }}>
               <Box><Typography variant="h6" fontWeight={800}>Vendedores ativos</Typography><Typography variant="body2" color="text.secondary">{vendedores.length} {vendedores.length === 1 ? "conta autorizada" : "contas autorizadas"}</Typography></Box>
               {loading && <Typography variant="caption" color="text.secondary">Atualizando…</Typography>}
             </Stack>
             {vendedores.length ? <Stack spacing={1}>
-              {vendedores.map((seller) => <Paper key={seller.email} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap" }}>
+              {vendedores.map((seller) => <Paper key={seller.email} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", bgcolor: "background.default" }}>
                 <Box sx={{ minWidth: 0 }}><Typography fontWeight={750}>{seller.nome}</Typography><Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{seller.email}</Typography></Box>
                 <Button color="inherit" size="small" onClick={() => void removerVendedor(seller.email)} startIcon={<PersonRemoveOutlined />} sx={{ borderRadius: 2.2, color: "text.secondary", "&:hover": { color: "error.main", bgcolor: "action.hover" } }}>Remover acesso</Button>
               </Paper>)}

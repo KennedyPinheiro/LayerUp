@@ -12,10 +12,12 @@ import ProductDetailView from "./product-detail-view";
 import type { Product } from "@/lib/products";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
+import { useToast } from "@/components/ui/toast-provider";
 
 export default function ProductDetailRoute({ id, initialProduct }: { id: number; initialProduct?: Product }) {
   const [product, setProduct] = useState<Product | undefined>(initialProduct);
   const [loading, setLoading] = useState(!initialProduct);
+  const { showToast } = useToast();
 
   useEffect(() => {
     let active = true;
@@ -32,16 +34,21 @@ export default function ProductDetailRoute({ id, initialProduct }: { id: number;
     }
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
-      void supabase.from("produtos").select("*").eq("id", id).eq("visivel", true).maybeSingle().then(({ data, error }) => {
+      void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: id }).then(({ data, error }) => {
         if (!active) return;
-        if (!error) setProduct(data ? mapearProdutoBanco(data as ProdutoBanco) : undefined);
+        if (error) {
+          showToast("error", `Não foi possível carregar este produto: ${error.message}`);
+        } else {
+          const row = Array.isArray(data) ? data[0] : data;
+          setProduct(row ? mapearProdutoBanco(row as ProdutoBanco) : undefined);
+        }
         setLoading(false);
       }).catch(() => { if (active) setLoading(false); });
     } else {
       setLoading(false);
     }
     return () => { active = false; };
-  }, [id]);
+  }, [id, showToast]);
 
   if (product) return <ProductDetailView produto={product} />;
   return <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default", p: 3 }}><Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>{loading ? <CircularProgress size={24} /> : <><Typography variant="h5" fontWeight={800}>Produto indisponível</Typography><Typography color="text.secondary">Este produto não está visível na loja.</Typography><Button component={Link} href="/" startIcon={<ArrowBackRounded />}>Voltar à loja</Button></>}</Stack></Box>;

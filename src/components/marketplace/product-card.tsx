@@ -14,6 +14,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Product } from "@/lib/products";
 import ProductArt from "./product-art";
+import { urlImagemProduto } from "@/lib/product-images";
 import { useProductFavorite } from "./use-product-favorite";
 
 type ProductCardProps = { produto: Product; onAdicionar: (produto: Product) => void };
@@ -27,7 +28,9 @@ export default function ProductCard({ produto, onAdicionar }: ProductCardProps) 
     <Card sx={{ p: 1.25, height: "100%", borderRadius: 4, transition: "transform .2s, box-shadow .2s", "&:hover": { transform: "translateY(-4px)", boxShadow: "0 18px 42px rgba(48, 33, 75, .09)" } }}>
       <Box sx={{ position: "relative" }}>
         <Link href={`/produto/${produto.id}`} aria-label={`Ver detalhes de ${produto.nome}`} style={{ display: "block", borderRadius: 12, overflow: "hidden" }}>
-          <ProductArt kind={produto.kind} />
+          {produto.imagens?.[0]
+            ? <Box component="img" src={urlImagemProduto(produto.imagens[0])} alt={produto.nome} sx={{ display: "block", width: "100%", aspectRatio: "1.2 / 1", objectFit: "cover", borderRadius: 3 }} />
+            : <ProductArt kind={produto.kind} />}
         </Link>
         {produto.tag && <Chip label={produto.tag} size="small" color="primary" sx={{ position: "absolute", top: 12, left: 12, fontWeight: 700 }} />}
         <IconButton aria-label={favorito ? "Remover dos favoritos" : "Adicionar aos favoritos"} aria-pressed={favorito} disabled={saving} onClick={() => void toggleFavorite()} size="small" sx={{ position: "absolute", top: 9, right: 9, bgcolor: favorito ? "rgba(255,255,255,.96)" : "background.paper", color: favorito ? "error.main" : "text.secondary", boxShadow: favorito ? "0 3px 12px rgba(220, 38, 76, .22)" : "0 3px 10px rgba(30,20,45,.08)", transition: "transform .18s, color .18s, box-shadow .18s", "&:hover": { bgcolor: "background.paper", color: "error.main", transform: "scale(1.08)" } }}>

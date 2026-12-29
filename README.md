@@ -11,6 +11,7 @@ Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas
 - Área **Minha conta** com dados, compras, favoritos e avaliações.
 - Painel do vendedor em `/painel-vendedor`, com cadastro e edição de produtos, preço promocional, estoque, cores, visibilidade, avaliações e solicitações personalizadas.
 - Área Admin em `/admin` para autorizar vendedores por e-mail. O Admin continua podendo comprar e também opera o catálogo compartilhado no painel do vendedor.
+- Seeder idempotente para catálogo de impressão 3D com chaveiros, action figures, luminária personalizada, kit natalino, vasos e organização.
 - Tema claro e escuro, layout responsivo e componentes MUI.
 
 ## Estado dos dados
@@ -85,6 +86,8 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 
 Para criar o primeiro Admin, primeiro crie e confirme a conta pelo formulário do LayerUp. Depois adicione `SUPABASE_SERVICE_ROLE_KEY` e `LAYERUP_ADMIN_EMAIL` ao `.env.local` (a chave de servidor nunca recebe prefixo `NEXT_PUBLIC_`) e rode `npm run seed:admin`. Saia e entre nessa conta; o link Admin aparecerá no cabeçalho. As contas que o Admin autorizar como vendedores também precisam existir no Supabase Auth.
 
+Depois aplique as migrações pendentes com `npx supabase db push --remote` e rode `npm run seed:products` para inserir exemplos visíveis no catálogo. O seeder atualiza produtos de exemplo com o mesmo nome em vez de duplicá-los.
+
 Sem as variáveis do Supabase, as telas da loja continuam acessíveis, mas login, cadastro e recursos protegidos por sessão não funcionarão.
 
 ## Scripts
@@ -111,8 +114,27 @@ supabase/                        # configuração local e notas de banco
 
 ## WhatsApp e Baileys
 
-O painel mostra a área de notificações de encomendas, mas **o envio automático ainda não está conectado**. Baileys precisaria rodar em um serviço Node.js persistente, guardar com segurança a sessão pareada do WhatsApp do vendedor e receber notificações do fluxo de encomendas. Uma função serverless curta não mantém essa conexão ativa. Consulte `supabase/README.md` antes de planejar essa integração.
+O Admin e cada vendedor podem vincular seu próprio WhatsApp pelo QR nos painéis `/admin` e `/painel-vendedor`. Para desenvolvimento local, configure `WHATSAPP_SERVICE_TOKEN` no `.env.local`, use o mesmo token no processo Next.js e no serviço e execute `npm run whatsapp:service` em um terminal separado de `npm run dev`. O diretório `.whatsapp-sessions` guarda as credenciais de aparelhos vinculados e não deve ser enviado ao Git.
+
+O serviço Baileys é persistente: em produção, mantenha-o ativo e monte `WHATSAPP_SESSION_DIR` em armazenamento persistente e privado. Configure `WHATSAPP_SERVICE_URL` para que o Next.js alcance esse serviço e mantenha a porta do serviço fora do acesso público. O QR vincula uma conta por usuário. A conexão está disponível; o disparo automático de notificações de encomendas ainda precisa ser ligado ao fluxo de eventos.
 
 ## Deploy
 
-O projeto pode ser implantado em um ambiente que suporte Next.js. Configure as mesmas variáveis do Supabase no ambiente de produção e acrescente a URL pública de callback às URLs permitidas no Supabase e no provedor OAuth. Aplique todas as migrações pendentes e configure a conta principal com o papel de vendedor antes de operar o painel.
+### Vercel
+
+1. Importe `KennedyPinheiro/LayerUp` em [vercel.com/new](https://vercel.com/new) e mantenha o framework detectado como **Next.js**. Os comandos padrão do projeto são `npm run build` e `npm run start`.
+2. Em **Settings → Environment Variables**, adicione ao menos:
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://kcrmrmwavxjxuqshtwio.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
+   ```
+
+   Cadastre as variáveis para **Production** e **Preview** se quiser autenticação também nos deploys de teste. Cadastre `SUPABASE_SERVICE_ROLE_KEY` como segredo de servidor para o seeder do Admin e para a tela `/admin` conceder/remover acesso de vendedor; ela nunca deve ter prefixo `NEXT_PUBLIC_`. `LAYERUP_ADMIN_EMAIL` só é necessária ao executar `npm run seed:admin`.
+
+3. Faça o primeiro deploy e copie o domínio atribuído pela Vercel, por exemplo `https://layerup-....vercel.app`.
+4. No Supabase, em **Authentication → URL Configuration**, defina esse domínio como **Site URL** e adicione `https://SEU-DOMINIO.vercel.app/auth/callback` em **Redirect URLs**. Mantenha `http://localhost:3000/auth/callback` para desenvolvimento local. Se adicionar domínio próprio na Vercel, cadastre também a URL de callback desse domínio.
+5. Para Google OAuth, mantenha no Google Cloud o callback do próprio Supabase, no formato `https://kcrmrmwavxjxuqshtwio.supabase.co/auth/v1/callback`, como **Authorized redirect URI**. A URL `/auth/callback` da Vercel vai na lista de redirects do Supabase; ela não substitui o callback do provedor Google.
+6. Faça novo deploy depois de alterar variáveis de ambiente. Aplique as migrações pendentes no Supabase e configure o Admin/vendedor antes de operar a loja.
+
+O Next.js e o callback `/auth/callback` são executados na Vercel. O serviço Baileys é um processo persistente separado e não deve ser iniciado dentro de uma função serverless da Vercel; hospede esse serviço em um host que mantenha o processo ativo e configure `WHATSAPP_SERVICE_URL` e `WHATSAPP_SERVICE_TOKEN` na Vercel.

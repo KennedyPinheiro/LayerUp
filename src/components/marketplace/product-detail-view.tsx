@@ -27,6 +27,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import MarketplaceHeader from "./marketplace-header";
 import ProductArt from "./product-art";
+import ProductColorSwatch from "./product-color-swatch";
 import ProductReviews from "./product-reviews";
 import ProductSpecifications from "./product-specifications";
 import MarketplaceFooter from "./marketplace-footer";
@@ -37,6 +38,7 @@ import AuthDialog from "./auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useToast } from "@/components/ui/toast-provider";
 import { useProductFavorite } from "./use-product-favorite";
+import { urlImagemProduto } from "@/lib/product-images";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -88,9 +90,10 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
 
   useEffect(() => {
     setCorSelecionada(coresDisponiveis[0] ?? "");
+    setImageIndex(0);
   }, [produto.id]);
 
-  const imageIndices = [0, 1, 2];
+  const imageIndices = produto.imagens?.length ? produto.imagens.map((_, index) => index) : [0, 1, 2];
   const previousImage = () => setImageIndex((current) => (current + imageIndices.length - 1) % imageIndices.length);
   const nextImage = () => setImageIndex((current) => (current + 1) % imageIndices.length);
   return (
@@ -105,7 +108,9 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
           <Paper className="layerup-enter" variant="outlined" sx={{ p: { xs: 1, sm: 1.3 }, borderRadius: { xs: 4, sm: 5 }, overflow: "hidden" }}>
             <Box sx={{ position: "relative" }}>
               <Box key={imageIndex} className="layerup-gallery-swap">
-                <ProductArt kind={produto.kind} variant="detail" imageIndex={imageIndex} />
+                {produto.imagens?.[imageIndex]
+                  ? <Box component="img" src={urlImagemProduto(produto.imagens[imageIndex])} alt={`${produto.nome} — imagem ${imageIndex + 1}`} sx={{ display: "block", width: "100%", height: { xs: 330, sm: 430, lg: 520 }, objectFit: "contain", borderRadius: { xs: 3, sm: 4 }, bgcolor: "action.hover" }} />
+                  : <ProductArt kind={produto.kind} variant="detail" imageIndex={imageIndex} />}
               </Box>
               {produto.tag && <Chip label={produto.tag} color="primary" sx={{ position: "absolute", top: { xs: 12, sm: 18 }, left: { xs: 12, sm: 18 }, fontWeight: 750 }} />}
               <IconButton aria-label="Imagem anterior" onClick={previousImage} sx={{ position: "absolute", left: { xs: 8, sm: 16 }, top: "50%", transform: "translateY(-50%)", bgcolor: "background.paper", boxShadow: "0 5px 18px rgba(38,25,58,.1)", "&:hover": { bgcolor: "background.paper", color: "primary.main" } }}>
@@ -119,7 +124,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
               </IconButton>
             </Box>
             <Stack direction="row" spacing={1} sx={{ p: { xs: 1, sm: 1.4 } }}>
-              {imageIndices.map((item) => <Box key={item} component="button" type="button" aria-label={`Ver imagem ${item + 1}`} aria-pressed={imageIndex === item} onClick={() => setImageIndex(item)} sx={{ flex: 1, height: { xs: 58, sm: 76 }, p: 0, border: 0, borderRadius: 2.5, overflow: "hidden", bgcolor: "transparent", cursor: "pointer", opacity: imageIndex === item ? 1 : .62, outline: imageIndex === item ? "2px solid" : "1px solid", outlineColor: imageIndex === item ? "primary.main" : "divider", transition: "opacity .2s, outline-color .2s", "&:hover": { opacity: 1 } }}><ProductArt kind={produto.kind} variant="mini" imageIndex={item} /></Box>)}
+              {imageIndices.map((item) => <Box key={item} component="button" type="button" aria-label={`Ver imagem ${item + 1}`} aria-pressed={imageIndex === item} onClick={() => setImageIndex(item)} sx={{ flex: 1, height: { xs: 58, sm: 76 }, p: 0, border: 0, borderRadius: 2.5, overflow: "hidden", bgcolor: "transparent", cursor: "pointer", opacity: imageIndex === item ? 1 : .62, outline: imageIndex === item ? "2px solid" : "1px solid", outlineColor: imageIndex === item ? "primary.main" : "divider", transition: "opacity .2s, outline-color .2s", "&:hover": { opacity: 1 } }}>{produto.imagens?.[item] ? <Box component="img" src={urlImagemProduto(produto.imagens[item])} alt={`Miniatura ${item + 1} de ${produto.nome}`} sx={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} /> : <ProductArt kind={produto.kind} variant="mini" imageIndex={item} />}</Box>)}
             </Stack>
           </Paper>
 
@@ -136,7 +141,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             </Stack>
             <Typography color="text.secondary" sx={{ mt: 2.3, lineHeight: 1.75, maxWidth: 670 }}>{produto.descricao}</Typography>
 
-            {coresDisponiveis.length > 0 && <Box sx={{ mt: 2.2 }}><Typography variant="body2" fontWeight={750} sx={{ mb: .8 }}>Cor: <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>{corSelecionada || "selecione uma opção"}</Box></Typography><Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap" }}>{coresDisponiveis.map((cor) => <Chip key={cor} label={cor} clickable color={corSelecionada === cor ? "primary" : "default"} variant={corSelecionada === cor ? "filled" : "outlined"} onClick={() => setCorSelecionada(cor)} />)}</Stack></Box>}
+            {coresDisponiveis.length > 0 && <Box sx={{ mt: 2.2 }}><Typography variant="body2" fontWeight={750} sx={{ mb: .9 }}>Cor: <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>{corSelecionada || "selecione uma opção"}</Box></Typography><Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>{coresDisponiveis.map((cor) => <Stack key={cor} spacing={.35} sx={{ minWidth: 44, alignItems: "center" }}><ProductColorSwatch color={cor} selected={corSelecionada === cor} onClick={() => setCorSelecionada(cor)} size={40} /><Typography variant="caption" color="text.secondary" sx={{ maxWidth: 76, fontSize: ".68rem", lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{cor}</Typography></Stack>)}</Stack></Box>}
 
             <Stack direction="row" spacing={1.2} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: 3 }}>
               <Typography variant="h3" sx={{ fontSize: { xs: "2rem", sm: "2.4rem" }, fontWeight: 820, letterSpacing: "-.05em" }}>{moeda(precoAtual)}</Typography>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Google from "@mui/icons-material/Google";
 import LockOutlined from "@mui/icons-material/LockOutlined";
@@ -9,9 +9,11 @@ import AlternateEmailRounded from "@mui/icons-material/AlternateEmailRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import Checkbox from "@mui/material/Checkbox";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import InputAdornment from "@mui/material/InputAdornment";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -24,6 +26,7 @@ import { useToast } from "@/components/ui/toast-provider";
 
 type AuthDialogProps = { open: boolean; onClose: () => void; onAuthenticated?: () => void; description?: string };
 type AuthMode = "entrar" | "cadastro";
+const REMEMBERED_EMAIL_KEY = "layerup-ultimo-email-login";
 
 export default function AuthDialog({ open, onClose, onAuthenticated, description }: AuthDialogProps) {
   const router = useRouter();
@@ -32,13 +35,36 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
   const [modo, setModo] = useState<AuthMode>("entrar");
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
+  const [lembrarEmail, setLembrarEmail] = useState(false);
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
 
+  useEffect(() => {
+    try {
+      const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+      if (rememberedEmail) {
+        setEmail(rememberedEmail);
+        setLembrarEmail(true);
+      }
+    } catch {
+      // O login continua disponível se o armazenamento local estiver bloqueado.
+    }
+  }, []);
+
   const limparMensagens = () => {
     setErro("");
+  };
+
+  const alterarLembrarEmail = (checked: boolean) => {
+    setLembrarEmail(checked);
+    try {
+      if (checked && email.trim()) localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim());
+      if (!checked) localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+    } catch {
+      // O armazenamento local é opcional.
+    }
   };
 
   const entrarComGoogle = async () => {
@@ -73,6 +99,15 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
     if (!supabase) {
       showToast("error", "Configure as variáveis do Supabase para ativar o login.");
       return;
+    }
+
+    if (modo === "entrar") {
+      try {
+        if (lembrarEmail) localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim());
+        else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      } catch {
+        // Persistir o e-mail é opcional e não deve bloquear a autenticação.
+      }
     }
 
     setCarregando(true);
@@ -137,6 +172,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
           <Stack spacing={1.6}>
             {modo === "cadastro" && <TextField label="Nome" value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="name" required fullWidth slotProps={{ input: { startAdornment: <InputAdornment position="start"><PersonOutlineRounded fontSize="small" /></InputAdornment> } }} />}
             <TextField label="E-mail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required fullWidth slotProps={{ input: { startAdornment: <InputAdornment position="start"><AlternateEmailRounded fontSize="small" /></InputAdornment> } }} />
+            {modo === "entrar" && <FormControlLabel control={<Checkbox checked={lembrarEmail} onChange={(event) => alterarLembrarEmail(event.target.checked)} size="small" />} label="Lembrar meu e-mail" sx={{ alignSelf: "flex-start", mt: -.7, mb: -.6, "& .MuiFormControlLabel-label": { fontSize: ".875rem", color: "text.secondary" } }} />}
             <TextField label="Senha" type="password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete={modo === "entrar" ? "current-password" : "new-password"} slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth />
             {modo === "cadastro" && <TextField label="Confirmar senha" type="password" value={confirmarSenha} onChange={(event) => setConfirmarSenha(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth error={Boolean(erro && senha !== confirmarSenha)} helperText={erro && senha !== confirmarSenha ? "As senhas precisam ser iguais." : " "} />}
             <Button type="submit" fullWidth variant="contained" disabled={carregando} sx={{ minHeight: 46, borderRadius: 2.5, fontWeight: 800 }}>

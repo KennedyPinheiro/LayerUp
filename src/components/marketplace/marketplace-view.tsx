@@ -30,7 +30,7 @@ import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 import AuthDialog from "./auth-dialog";
 import { useToast } from "@/components/ui/toast-provider";
 
-const categorias = ["Todos", "Decoração", "Casa e iluminação", "Organização", "Acessórios"];
+const categorias = ["Todos", "Acessórios", "Colecionáveis", "Personalizados", "Natal", "Halloween", "Dia dos Namorados", "Dia das Mães", "Dia dos Pais", "Páscoa", "Aniversário", "Formatura", "Presentes"];
 
 export default function MarketplaceView() {
   const [busca, setBusca] = useState("");
@@ -54,12 +54,17 @@ export default function MarketplaceView() {
     }
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
-      void supabase.from("produtos").select("*").eq("visivel", true).order("criado_em", { ascending: false }).then(({ data, error }) => {
-        if (active && !error) setCatalogo((data ?? []).map((row: ProdutoBanco) => mapearProdutoBanco(row)));
+      void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }).then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          showToast("error", `Não foi possível carregar o catálogo: ${error.message}`);
+          return;
+        }
+        setCatalogo(((data ?? []) as ProdutoBanco[]).map(mapearProdutoBanco));
       });
     }
     return () => { active = false; };
-  }, []);
+  }, [showToast]);
   const produtosFiltrados = useMemo(() => catalogo.filter((produto) => {
     const combinaBusca = `${produto.nome} ${produto.categoria}`.toLocaleLowerCase("pt-BR").includes(busca.toLocaleLowerCase("pt-BR"));
     return combinaBusca && (categoria === "Todos" || produto.categoria === categoria);
@@ -118,7 +123,7 @@ export default function MarketplaceView() {
             <Typography variant="h1" sx={{ color: "#fff", fontSize: { xs: "2.55rem", sm: "3.4rem", md: "4.2rem" }, fontWeight: 820, lineHeight: 1.03, letterSpacing: "-.065em" }}>Peças únicas.<br /><Box component="span" sx={{ color: "#c9b5ff" }}>Feitas para durar.</Box></Typography>
             <Typography sx={{ color: "rgba(255,255,255,.72)", fontSize: { xs: ".98rem", md: "1.08rem" }, lineHeight: 1.7, maxWidth: 450 }}>Objetos impressos em 3D para deixar sua rotina mais bonita, prática e com a sua cara.</Typography>
             <Stack direction="row" spacing={1.2} useFlexGap sx={{ pt: .3, flexWrap: "wrap" }}>
-              <Button variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })} sx={{ color: "#281d3c", "&:hover": { bgcolor: "#e2d7ff" } }}>Explorar produtos</Button>
+              <Button variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })} sx={{ color: "#fff", "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Explorar produtos</Button>
               <Button variant="outlined" onClick={() => setModalEncomenda(true)} sx={{ color: "#fff", borderColor: "rgba(255,255,255,.32)", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Criar peça personalizada</Button>
             </Stack>
           </Stack>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import AddRounded from "@mui/icons-material/AddRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import PhotoCameraOutlined from "@mui/icons-material/PhotoCameraOutlined";
 import ReviewsOutlined from "@mui/icons-material/ReviewsOutlined";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
@@ -20,6 +22,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import MenuItem from "@mui/material/MenuItem";
+import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Rating from "@mui/material/Rating";
 import Stack from "@mui/material/Stack";
@@ -28,10 +31,14 @@ import Typography from "@mui/material/Typography";
 import AuthDialog from "./auth-dialog";
 import MarketplaceFooter from "./marketplace-footer";
 import MarketplaceHeader from "./marketplace-header";
+import WhatsappConnectionCard from "./whatsapp-connection-card";
 import ProductArt from "./product-art";
+import ProductColorSwatch from "./product-color-swatch";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import type { Product } from "@/lib/products";
 import { mapearProdutoBanco, produtoParaBanco, type ProdutoBanco } from "@/lib/catalog";
+import { PRODUCT_IMAGES_BUCKET, urlImagemProduto } from "@/lib/product-images";
+import { productColorPalette } from "@/lib/product-colors";
 import { useToast } from "@/components/ui/toast-provider";
 
 type ManagedProduct = Product & { quantidade: number; cores: string[]; visivel: boolean };
@@ -39,31 +46,42 @@ type ReviewRecord = { productId: number; rating: number; comment: string; date?:
 type CustomRequest = { id: string; nome: string; descricao: string; dimensoes: string; data: string; status: string };
 type StoreOrder = { id: string; codigo: string; status: string; forma_pagamento: string; forma_entrega: string; valor_total: number; criado_em: string; itens_pedido: { nome_produto: string; cor: string; quantidade: number; preco_unitario: number }[] };
 type SellerUser = { id: string; email?: string; app_metadata?: Record<string, unknown> };
+type ProductImageDraft = { id: string; path?: string; file?: File; preview: string };
 type Panel = "resumo" | "produtos" | "pedidos" | "avaliacoes" | "encomendas";
 
 const PRODUCTS_KEY = "layerup-vendedor-produtos";
 const REVIEWS_KEY = "layerup-avaliacoes";
 const REQUESTS_KEY = "layerup-encomendas-personalizadas";
 const paymentLabels: Record<string, string> = { a_combinar: "A combinar presencialmente", presencial: "Presencial", pix: "Pix", dinheiro: "Dinheiro", cartao_debito: "Cartão de débito", cartao_credito: "Cartão de crédito" };
+const productCategories = ["Acessórios", "Colecionáveis", "Personalizados", "Natal", "Halloween", "Dia dos Namorados", "Dia das Mães", "Dia dos Pais", "Páscoa", "Aniversário", "Formatura", "Presentes"];
+const productKinds: Array<{ id: Product["kind"]; name: string }> = [
+  { id: "chaveiro", name: "Chaveiro" },
+  { id: "action_figure", name: "Action figure" },
+  { id: "luminaria_personalizada", name: "Luminária personalizada" },
+  { id: "suporte", name: "Suporte" },
+  { id: "kit_natalino", name: "Kit natalino" },
+];
 export default function SellerDashboard() {
   const [panel, setPanel] = useState<Panel>("resumo");
   const [user, setUser] = useState<SellerUser | null>(null);
   const [authOpen, setAuthOpen] = useState(true);
   const [sellerAllowed, setSellerAllowed] = useState(false);
-  const [databaseConnected, setDatabaseConnected] = useState(false);
   const [managedProducts, setManagedProducts] = useState<ManagedProduct[]>([]);
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [requests, setRequests] = useState<CustomRequest[]>([]);
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [formOpen, setFormOpen] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
+  const [productImages, setProductImages] = useState<ProductImageDraft[]>([]);
   const [nome, setNome] = useState("");
-  const [categoria, setCategoria] = useState("Decoração");
+  const [categoria, setCategoria] = useState("Acessórios");
   const [preco, setPreco] = useState("");
   const [precoDesconto, setPrecoDesconto] = useState("");
   const [quantidade, setQuantidade] = useState("1");
-  const [cores, setCores] = useState("Lilás, Preto, Branco");
-  const [kind, setKind] = useState<Product["kind"]>("vaso");
+  const [cores, setCores] = useState<string[]>(["Lilás", "Preto", "Branco"]);
+  const [customColor, setCustomColor] = useState("#9b78d1");
+  const [kind, setKind] = useState<Product["kind"]>("chaveiro");
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -107,7 +125,6 @@ export default function SellerDashboard() {
       setOrders((orderRows ?? []) as StoreOrder[]);
       setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
       setRequests((requestRows ?? []).map((request: { id: string; codigo: string; nome_peca: string; descricao: string; medidas_cm: string; status: string; criado_em: string }) => ({ id: request.id, nome: request.nome_peca, descricao: request.descricao, dimensoes: request.medidas_cm, data: new Date(request.criado_em).toLocaleDateString("pt-BR"), status: request.status })));
-      setDatabaseConnected(true);
     };
     void carregarPainel();
     return () => { active = false; };
@@ -130,13 +147,53 @@ export default function SellerDashboard() {
   const lowStockCount = managedProducts.filter((product) => product.quantidade <= 3).length;
   const productNames = useMemo(() => new Map(managedProducts.map((product) => [product.id, product.nome])), [managedProducts]);
 
+  const clearImageDrafts = () => {
+    productImages.forEach((image) => { if (image.file) URL.revokeObjectURL(image.preview); });
+    setProductImages([]);
+  };
+
+  const closeProductForm = () => {
+    clearImageDrafts();
+    setFormOpen(false);
+  };
+
+  const addProductImages = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    const remaining = Math.max(0, 8 - productImages.length);
+    if (selected.length > remaining) showToast("warning", `Cada produto pode ter até 8 imagens. Você ainda pode adicionar ${remaining}.`);
+    const accepted: File[] = [];
+    for (const file of selected.slice(0, remaining)) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        showToast("error", `${file.name}: use JPG, PNG ou WebP de até 5 MB.`);
+        continue;
+      }
+      accepted.push(file);
+    }
+    setProductImages((current) => [...current, ...accepted.map((file) => ({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) }))]);
+  };
+
+  const makeCoverImage = (id: string) => setProductImages((current) => {
+    const selected = current.find((image) => image.id === id);
+    return selected ? [selected, ...current.filter((image) => image.id !== id)] : current;
+  });
+
+  const removeProductImage = (id: string) => setProductImages((current) => {
+    const selected = current.find((image) => image.id === id);
+    if (selected?.file) URL.revokeObjectURL(selected.preview);
+    return current.filter((image) => image.id !== id);
+  });
+
   const openNewProduct = () => {
+    clearImageDrafts();
     setEditId(null);
-    setNome(""); setCategoria("Decoração"); setPreco(""); setPrecoDesconto(""); setQuantidade("1"); setCores("Lilás, Preto, Branco"); setKind("vaso"); setFormOpen(true);
+    setNome(""); setCategoria("Acessórios"); setPreco(""); setPrecoDesconto(""); setQuantidade("1"); setCores(["Lilás", "Preto", "Branco"]); setKind("chaveiro"); setFormOpen(true);
   };
 
   const openEditProduct = (product: ManagedProduct) => {
-    setEditId(product.id); setNome(product.nome); setCategoria(product.categoria); setPreco(String(product.preco)); setPrecoDesconto(product.precoDesconto ? String(product.precoDesconto) : ""); setQuantidade(String(product.quantidade)); setCores(product.cores.join(", ")); setKind(product.kind); setFormOpen(true);
+    clearImageDrafts();
+    setProductImages((product.imagens ?? []).map((path) => ({ id: crypto.randomUUID(), path, preview: urlImagemProduto(path) })));
+    setEditId(product.id); setNome(product.nome); setCategoria(product.categoria); setPreco(String(product.preco)); setPrecoDesconto(product.precoDesconto ? String(product.precoDesconto) : ""); setQuantidade(String(product.quantidade)); setCores([...product.cores]); setKind(product.kind); setFormOpen(true);
   };
 
   const saveProduct = async (event: FormEvent<HTMLFormElement>) => {
@@ -145,32 +202,86 @@ export default function SellerDashboard() {
     const parsedDiscount = precoDesconto.trim() ? Number(precoDesconto.replace(",", ".")) : undefined;
     const parsedQuantity = Math.max(0, Number.parseInt(quantidade, 10) || 0);
     if (!nome.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || (parsedDiscount !== undefined && (!Number.isFinite(parsedDiscount) || parsedDiscount <= 0 || parsedDiscount >= parsedPrice))) return;
-    const availableColors = cores.split(",").map((color) => color.trim()).filter(Boolean);
+    const availableColors = [...new Set(cores.map((color) => color.trim()).filter(Boolean))];
     const existing = editId === null ? undefined : managedProducts.find((product) => product.id === editId);
     const base: Product = existing ?? {
       id: Date.now(), nome: nome.trim(), categoria, preco: parsedPrice, kind,
       descricao: "Produto impresso em 3D. Consulte o vendedor para mais detalhes.", material: "PLA", dimensoes: "A consultar", acabamento: "A consultar", avaliacao: 0, quantidadeAvaliacoes: 0, avaliacoes: [],
     };
-    const updated: ManagedProduct = { ...base, nome: nome.trim(), categoria, preco: parsedPrice, precoDesconto: parsedDiscount, kind, quantidade: parsedQuantity, cores: availableColors, visivel: existing?.visivel ?? true };
+    if (productImages.length > 8) {
+      showToast("error", "Cada produto pode ter no máximo 8 imagens.");
+      return;
+    }
+    const updated: ManagedProduct = { ...base, nome: nome.trim(), categoria, preco: parsedPrice, precoDesconto: parsedDiscount, kind, quantidade: parsedQuantity, cores: availableColors, visivel: existing?.visivel ?? true, imagens: existing?.imagens ?? [] };
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !user?.id || !sellerAllowed) {
       showToast("error", "Entre com a conta vendedora para salvar no Supabase.");
       return;
     }
-    const result = existing
-      ? await supabase.from("produtos").update(produtoParaBanco(updated)).eq("id", editId).select("*").single()
-      : await supabase.from("produtos").insert({ ...produtoParaBanco(updated), vendedor_id: user.id }).select("*").single();
-    if (result.error) {
-      showToast("error", `Não foi possível salvar no Supabase: ${result.error.message}`);
-      return;
+    setSavingProduct(true);
+    try {
+      const result = existing
+        ? await supabase.from("produtos").update(produtoParaBanco(updated)).eq("id", editId).select("*").single()
+        : await supabase.from("produtos").insert({ ...produtoParaBanco(updated), vendedor_id: user.id }).select("*").single();
+      if (result.error) {
+        showToast("error", `Não foi possível salvar no Supabase: ${result.error.message}`);
+        return;
+      }
+      const productId = Number((result.data as ProdutoBanco).id);
+      const rememberCreatedProduct = () => {
+        if (existing) return;
+        const createdProduct = mapearProdutoBanco(result.data as ProdutoBanco);
+        setEditId(productId);
+        const next = [createdProduct, ...managedProducts.filter((product) => product.id !== productId)];
+        setManagedProducts(next);
+        localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
+      };
+      const uploadedPaths: string[] = [];
+      const finalPaths: string[] = [];
+      for (const image of productImages) {
+        if (image.path) {
+          finalPaths.push(image.path);
+          continue;
+        }
+        if (!image.file) continue;
+        const extension = image.file.type === "image/png" ? "png" : image.file.type === "image/webp" ? "webp" : "jpg";
+        const path = `${user.id}/${productId}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).upload(path, image.file, { contentType: image.file.type, cacheControl: "31536000", upsert: false });
+        if (uploadError) {
+          if (uploadedPaths.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(uploadedPaths);
+          rememberCreatedProduct();
+          showToast("error", `O produto foi salvo, mas uma imagem não pôde ser enviada: ${uploadError.message}`);
+          return;
+        }
+        uploadedPaths.push(path);
+        finalPaths.push(path);
+      }
+      const imageResult = await supabase.from("produtos").update({ imagens: finalPaths }).eq("id", productId).select("*").single();
+      if (imageResult.error) {
+        if (uploadedPaths.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(uploadedPaths);
+        rememberCreatedProduct();
+        showToast("error", `O produto foi salvo, mas não foi possível atualizar as imagens: ${imageResult.error.message}`);
+        return;
+      }
+      const removedPaths = (existing?.imagens ?? []).filter((path) => !finalPaths.includes(path));
+      const { error: removeError } = removedPaths.length
+        ? await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(removedPaths)
+        : { error: null };
+      const savedProduct = mapearProdutoBanco(imageResult.data as ProdutoBanco);
+      productImages.forEach((image) => { if (image.file) URL.revokeObjectURL(image.preview); });
+      setProductImages((savedProduct.imagens ?? []).map((path) => ({ id: crypto.randomUUID(), path, preview: urlImagemProduto(path) })));
+      const next = existing ? managedProducts.map((product) => product.id === editId ? savedProduct : product) : [savedProduct, ...managedProducts];
+      setManagedProducts(next);
+      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
+      setFormOpen(false);
+      setPanel("produtos");
+      if (removeError) showToast("warning", `As imagens foram atualizadas, mas alguns arquivos antigos não foram removidos: ${removeError.message}`);
+      else showToast("success", existing ? "Produto e imagens atualizados no Supabase." : "Produto e imagens cadastrados no Supabase.");
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Não foi possível salvar o produto.");
+    } finally {
+      setSavingProduct(false);
     }
-    const savedProduct = mapearProdutoBanco(result.data as ProdutoBanco);
-    const next = existing ? managedProducts.map((product) => product.id === editId ? savedProduct : product) : [savedProduct, ...managedProducts];
-    setManagedProducts(next);
-    localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
-    setFormOpen(false);
-    setPanel("produtos");
-    showToast("success", existing ? "Produto atualizado no Supabase." : "Produto cadastrado no Supabase.");
   };
 
   const toggleVisibility = async (id: number) => {
@@ -206,25 +317,23 @@ export default function SellerDashboard() {
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2.5, overflowX: { xs: "auto", sm: "visible" }, pb: { xs: .5, sm: 0 } }}>
             {[{ id: "resumo" as const, label: "Visão geral", icon: <StorefrontOutlined /> }, { id: "produtos" as const, label: "Produtos", icon: <Inventory2Outlined /> }, { id: "pedidos" as const, label: "Pedidos", icon: <ShoppingBagOutlined /> }, { id: "avaliacoes" as const, label: "Avaliações", icon: <ReviewsOutlined /> }, { id: "encomendas" as const, label: "Encomendas", icon: <WhatsApp /> }].map((item) => <Button key={item.id} onClick={() => setPanel(item.id)} startIcon={item.icon} color={panel === item.id ? "primary" : "inherit"} variant={panel === item.id ? "contained" : "outlined"} sx={{ flexShrink: 0, borderRadius: 2.5 }}>{item.label}</Button>)}
           </Stack>
-          <Alert severity={databaseConnected ? "success" : "info"} sx={{ mb: 2.5, borderRadius: 3 }}>{databaseConnected ? "Catálogo, pedidos, avaliações e encomendas carregados do Supabase." : "Conectando catálogo e solicitações ao Supabase…"}</Alert>
-
           {panel === "resumo" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
-            {[{ label: "Produtos cadastrados", value: managedProducts.length, detail: `${visibleCount} visíveis`, icon: <Inventory2Outlined /> }, { label: "Estoque baixo", value: lowStockCount, detail: "3 unidades ou menos", icon: <StorefrontOutlined /> }, { label: "Pedidos", value: orders.length, detail: "compras registradas", icon: <ShoppingBagOutlined /> }, { label: "Encomendas", value: requests.length, detail: "solicitações personalizadas", icon: <WhatsApp /> }].map((metric) => <Paper key={metric.label} variant="outlined" sx={{ p: { xs: 1.7, sm: 2.4 }, borderRadius: 3.5 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{metric.label}</Typography><Box sx={{ color: "primary.main" }}>{metric.icon}</Box></Stack><Typography variant="h4" sx={{ mt: 1.5, fontWeight: 850 }}>{metric.value}</Typography><Typography variant="caption" color="text.secondary">{metric.detail}</Typography></Paper>)}
+            {[{ label: "Produtos cadastrados", value: managedProducts.length, detail: `${visibleCount} visíveis`, icon: <Inventory2Outlined /> }, { label: "Estoque baixo", value: lowStockCount, detail: "3 unidades ou menos", icon: <StorefrontOutlined /> }, { label: "Pedidos", value: orders.length, detail: "compras registradas", icon: <ShoppingBagOutlined /> }, { label: "Encomendas", value: requests.length, detail: "solicitações personalizadas", icon: <WhatsApp /> }].map((metric) => <Paper key={metric.label} variant="outlined" sx={{ height: "100%", minHeight: 142, p: { xs: 1.6, sm: 2.3 }, borderRadius: { xs: 3, sm: 3.5 }, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 1.5, overflow: "hidden" }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{metric.label}</Typography><Box sx={{ width: 36, height: 36, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 2.2, bgcolor: "action.hover", color: "primary.main" }}>{metric.icon}</Box></Stack><Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 1 }}><Typography variant="h4" sx={{ fontWeight: 850, lineHeight: 1 }}>{metric.value}</Typography><Typography variant="caption" color="text.secondary" sx={{ textAlign: "right" }}>{metric.detail}</Typography></Stack></Paper>)}
             <Paper variant="outlined" sx={{ gridColumn: "1 / -1", p: { xs: 2, sm: 3 }, borderRadius: 3.5 }}><Typography variant="h6" fontWeight={800}>Atalhos da loja</Typography><Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 1.5 }}><Button onClick={openNewProduct} startIcon={<AddRounded />} variant="contained">Novo produto</Button><Button onClick={() => setPanel("encomendas")} startIcon={<WhatsApp />} variant="outlined">Ver encomendas personalizadas</Button></Stack></Paper>
           </Box>}
 
           {panel === "produtos" && <Stack spacing={1.3}>
             {!managedProducts.length && <Alert severity="info" sx={{ borderRadius: 3 }}>Seu catálogo está vazio. Cadastre um produto para começar a vender.</Alert>}
             {managedProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ p: { xs: 1.3, sm: 2 }, borderRadius: 3.5, display: "grid", gridTemplateColumns: { xs: "76px minmax(0,1fr)", sm: "100px minmax(0,1fr) auto" }, gap: { xs: 1.2, sm: 2 }, alignItems: "center", opacity: product.visivel ? 1 : .68 }}>
-              <ProductArt kind={product.kind} variant="mini" />
-              <Box sx={{ minWidth: 0 }}><Stack direction="row" spacing={.8} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography variant="subtitle2" fontWeight={800}>{product.nome}</Typography><Chip size="small" label={product.visivel ? "Visível" : "Oculto"} color={product.visivel ? "success" : "default"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .4 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}{product.precoDesconto ? <Box component="span" sx={{ ml: .8, textDecoration: "line-through", opacity: .72 }}>R$ {product.preco.toFixed(2).replace(".", ",")}</Box> : null} · estoque {product.quantidade}</Typography><Stack direction="row" spacing={.5} sx={{ mt: .8, flexWrap: "wrap" }}>{product.cores.map((color) => <Chip key={color} size="small" variant="outlined" label={color} />)}</Stack></Box>
+              {product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="mini" />}
+              <Box sx={{ minWidth: 0 }}><Stack direction="row" spacing={.8} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography variant="subtitle2" fontWeight={800}>{product.nome}</Typography><Chip size="small" label={product.visivel ? "Visível" : "Oculto"} color={product.visivel ? "success" : "default"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .4 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}{product.precoDesconto ? <Box component="span" sx={{ ml: .8, textDecoration: "line-through", opacity: .72 }}>R$ {product.preco.toFixed(2).replace(".", ",")}</Box> : null} · estoque {product.quantidade}</Typography><Stack direction="row" spacing={.75} sx={{ alignItems: "center", mt: .9, flexWrap: "wrap" }}>{product.cores.map((color) => <ProductColorSwatch key={color} color={color} size={25} />)}</Stack></Box>
               <Stack direction={{ xs: "row", sm: "column" }} sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, justifyContent: "flex-end", gap: .6 }}><Button size="small" onClick={() => openEditProduct(product)}>Editar</Button><Button size="small" color={product.visivel ? "inherit" : "primary"} startIcon={product.visivel ? <VisibilityOffOutlined /> : <VisibilityOutlined />} onClick={() => toggleVisibility(product.id)}>{product.visivel ? "Ocultar" : "Exibir"}</Button></Stack>
             </Paper>)}
           </Stack>}
 
           {panel === "pedidos" && <Stack spacing={1.3}>
             <Box><Typography variant="h6" fontWeight={800}>Pedidos da loja</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4 }}>A forma de pagamento foi informada pelo comprador; o pagamento continua presencial.</Typography></Box>
-            {orders.length ? orders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.6, sm: 2.2 }, borderRadius: 3.5 }}>
+            {orders.length ? orders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.6, sm: 2.2 }, borderRadius: { xs: 3, sm: 3.5 }, overflow: "hidden" }}>
               <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "center" }, gap: 1 }}>
                 <Box><Typography variant="subtitle1" fontWeight={800}>{order.codigo}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.criado_em).toLocaleString("pt-BR")}</Typography></Box>
                 <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap" }}><Chip size="small" color="primary" label={order.status.replaceAll("_", " ")} /><Chip size="small" variant="outlined" label={paymentLabels[order.forma_pagamento] ?? "Pagamento presencial"} /></Stack>
@@ -233,17 +342,70 @@ export default function SellerDashboard() {
                 {(order.itens_pedido ?? []).map((item, index) => <Stack key={`${order.id}-${index}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantidade} × {item.nome_produto}{item.cor ? ` · ${item.cor}` : ""}</Typography><Typography variant="body2" fontWeight={650}>R$ {(Number(item.preco_unitario) * Number(item.quantidade)).toFixed(2).replace(".", ",")}</Typography></Stack>)}
               </Stack>
               <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, borderTop: 1, borderColor: "divider", mt: 1.3, pt: 1.2 }}><Typography variant="body2" color="text.secondary">Total do pedido</Typography><Typography variant="subtitle1" fontWeight={800}>R$ {Number(order.valor_total).toFixed(2).replace(".", ",")}</Typography></Stack>
-            </Paper>) : <Alert severity="info" sx={{ borderRadius: 3 }}>Os pedidos dos compradores aparecerão aqui.</Alert>}
+            </Paper>) : <Alert severity="info" sx={{ borderRadius: 3, bgcolor: "action.hover", color: "text.primary", border: 1, borderColor: "divider", "& .MuiAlert-icon": { color: "info.main" }, "& .MuiAlert-message": { color: "text.primary" } }}>Os pedidos dos compradores aparecerão aqui.</Alert>}
           </Stack>}
 
           {panel === "avaliacoes" && <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3.5 }}><Typography variant="h6" fontWeight={800}>Avaliações dos produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Comentários enviados pelos compradores.</Typography>{reviews.length ? <Stack divider={<Divider flexItem />}>{reviews.map((review, index) => <Box key={`${review.productId}-${index}`} sx={{ py: 1.8 }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="subtitle2" fontWeight={800}>{productNames.get(review.productId) ?? "Produto removido"}</Typography><Rating value={review.rating} readOnly size="small" /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{review.comment}</Typography><Typography variant="caption" color="text.secondary">{review.date ?? "Avaliação recebida"}</Typography></Box>)}</Stack> : <Alert severity="info">As avaliações recebidas aparecerão aqui.</Alert>}</Paper>}
 
-          {panel === "encomendas" && <Stack spacing={2}><Alert severity="info" icon={<WhatsApp />} sx={{ borderRadius: 3 }}><strong>Notificações via WhatsApp</strong><br />O envio automático por Baileys precisa de um serviço Node.js sempre ativo, pareado com o WhatsApp do vendedor. A interface está preparada, mas a conexão ainda precisa ser configurada.</Alert><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3.5 }}><Typography variant="h6" fontWeight={800}>Solicitações personalizadas</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Acompanhe as ideias enviadas pelos compradores e responda com orçamento.</Typography>{requests.length ? <Stack spacing={1.2}>{requests.map((request) => <Paper key={request.id} variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography fontWeight={800}>{request.nome}</Typography><Chip size="small" color="primary" label={request.status?.replaceAll("_", " ") ?? "aguardando orçamento"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{request.descricao}</Typography><Typography variant="caption" color="text.secondary">Medidas: {request.dimensoes || "não informadas"} · {request.data}</Typography></Paper>)}</Stack> : <Alert severity="info">Quando um comprador solicitar uma peça personalizada, ela aparecerá aqui.</Alert>}</Paper></Stack>}
+          {panel === "encomendas" && <Stack spacing={2}><WhatsappConnectionCard /><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}><Typography variant="h6" fontWeight={800}>Solicitações personalizadas</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Acompanhe as ideias enviadas pelos compradores e responda com orçamento.</Typography>{requests.length ? <Stack spacing={1.2}>{requests.map((request) => <Paper key={request.id} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, bgcolor: "background.default" }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography fontWeight={800}>{request.nome}</Typography><Chip size="small" color="primary" label={request.status?.replaceAll("_", " ") ?? "aguardando orçamento"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{request.descricao}</Typography><Typography variant="caption" color="text.secondary">Medidas: {request.dimensoes || "não informadas"} · {request.data}</Typography></Paper>)}</Stack> : <Alert severity="info" sx={{ borderRadius: 3 }}>Quando um comprador solicitar uma peça personalizada, ela aparecerá aqui.</Alert>}</Paper></Stack>}
         </>}
       </Container>
       <MarketplaceFooter />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} description="Entre com a conta principal para acessar o painel do vendedor." />
-      <Dialog open={formOpen} onClose={() => setFormOpen(false)} fullWidth maxWidth="sm"><Box component="form" onSubmit={saveProduct}><DialogTitle sx={{ fontWeight: 820 }}>{editId === null ? "Cadastrar produto" : "Editar produto"}</DialogTitle><DialogContent><Stack spacing={1.8} sx={{ pt: .5 }}><TextField label="Nome do produto" required value={nome} onChange={(event) => setNome(event.target.value)} fullWidth /><Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}><TextField select label="Categoria" value={categoria} onChange={(event) => setCategoria(event.target.value)} fullWidth>{["Decoração", "Casa e iluminação", "Organização", "Acessórios"].map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField><TextField select label="Tipo de peça" value={kind} onChange={(event) => setKind(event.target.value as Product["kind"])} fullWidth>{[{ id: "vaso", name: "Vaso" }, { id: "luminaria", name: "Luminária" }, { id: "organizador", name: "Organizador" }, { id: "suporte", name: "Suporte" }].map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}</TextField></Stack><Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}><TextField label="Preço (R$)" type="number" slotProps={{ htmlInput: { min: .01, step: .01 } }} required value={preco} onChange={(event) => setPreco(event.target.value)} fullWidth /><TextField label="Preço promocional (opcional)" type="number" slotProps={{ htmlInput: { min: .01, step: .01 } }} value={precoDesconto} onChange={(event) => setPrecoDesconto(event.target.value)} fullWidth /></Stack><TextField label="Quantidade em estoque" type="number" slotProps={{ htmlInput: { min: 0, step: 1 } }} required value={quantidade} onChange={(event) => setQuantidade(event.target.value)} fullWidth /><TextField label="Cores disponíveis" helperText="Separe as cores por vírgula." value={cores} onChange={(event) => setCores(event.target.value)} fullWidth /></Stack></DialogContent><DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setFormOpen(false)} color="inherit">Cancelar</Button><Button type="submit" variant="contained">Salvar produto</Button></DialogActions></Box></Dialog>
+      <Dialog open={formOpen} onClose={() => { if (!savingProduct) closeProductForm(); }} disableEscapeKeyDown={savingProduct} fullWidth maxWidth="md">
+        <Box component="form" onSubmit={saveProduct}>
+          <DialogTitle sx={{ fontWeight: 820 }}>{editId === null ? "Cadastrar produto" : "Editar produto"}</DialogTitle>
+          <DialogContent>
+            <Stack spacing={1.8} sx={{ pt: .5 }}>
+              <TextField label="Nome do produto" required value={nome} onChange={(event) => setNome(event.target.value)} fullWidth />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField select label="Categoria" value={categoria} onChange={(event) => setCategoria(event.target.value)} fullWidth>{productCategories.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField>
+                <TextField select label="Tipo de peça" value={kind} onChange={(event) => setKind(event.target.value as Product["kind"])} fullWidth>{productKinds.map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}</TextField>
+              </Stack>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField label="Preço (R$)" type="number" slotProps={{ htmlInput: { min: .01, step: .01 } }} required value={preco} onChange={(event) => setPreco(event.target.value)} fullWidth />
+                <TextField label="Preço promocional (opcional)" type="number" slotProps={{ htmlInput: { min: .01, step: .01 } }} value={precoDesconto} onChange={(event) => setPrecoDesconto(event.target.value)} fullWidth />
+              </Stack>
+              <TextField label="Quantidade em estoque" type="number" slotProps={{ htmlInput: { min: 0, step: 1 } }} required value={quantidade} onChange={(event) => setQuantidade(event.target.value)} fullWidth />
+              <Box>
+                <Typography variant="subtitle2" fontWeight={750}>Cores disponíveis</Typography>
+                <Typography variant="caption" color="text.secondary">Selecione as cores que o cliente poderá escolher. Toque em uma cor selecionada para removê-la.</Typography>
+                <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: { xs: 1, sm: 1.2 }, mt: 1.3 }}>
+                  {productColorPalette.map(({ nome }) => {
+                    const selected = cores.includes(nome);
+                    return <Stack key={nome} spacing={.35} sx={{ width: 54, alignItems: "center" }}><ProductColorSwatch color={nome} selected={selected} onClick={() => setCores((current) => selected ? current.filter((color) => color !== nome) : [...current, nome])} size={36} /><Typography variant="caption" color="text.secondary" sx={{ fontSize: ".66rem", lineHeight: 1.15, textAlign: "center" }}>{nome}</Typography></Stack>;
+                  })}
+                  {cores.filter((color) => !productColorPalette.some((option) => option.nome === color)).map((color) => <Stack key={color} spacing={.35} sx={{ width: 54, alignItems: "center" }}><ProductColorSwatch color={color} selected onClick={() => setCores((current) => current.filter((item) => item !== color))} size={36} /><Typography variant="caption" color="text.secondary" sx={{ fontSize: ".66rem", lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{color}</Typography></Stack>)}
+                </Stack>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .9 }}>
+                  {cores.length ? `Selecionadas: ${cores.join(", ")}` : "Nenhuma cor selecionada."}
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 1.7, flexWrap: "wrap" }}>
+                  <Box component="input" type="color" aria-label="Escolher cor personalizada" value={customColor} onChange={(event) => setCustomColor(event.target.value.toLowerCase())} sx={{ width: 46, height: 42, p: .4, border: 1, borderColor: "divider", borderRadius: 1.5, bgcolor: "background.paper", cursor: "pointer" }} />
+                  <Typography variant="body2" color="text.secondary">{customColor.toUpperCase()}</Typography>
+                  <Button size="small" variant="outlined" disabled={cores.includes(customColor.toUpperCase())} onClick={() => setCores((current) => current.includes(customColor.toUpperCase()) ? current : [...current, customColor.toUpperCase()])} sx={{ borderRadius: 2 }}>Adicionar cor personalizada</Button>
+                </Stack>
+              </Box>
+              <Divider />
+              <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { sm: "center" }, gap: 1 }}>
+                <Box><Typography variant="subtitle1" fontWeight={800}>Imagens do produto</Typography><Typography variant="caption" color="text.secondary">Até 8 imagens JPG, PNG ou WebP de até 5 MB cada. A primeira imagem será a capa.</Typography></Box>
+                <Button component="label" variant="outlined" startIcon={<PhotoCameraOutlined />} disabled={productImages.length >= 8 || savingProduct} sx={{ flexShrink: 0 }}>
+                  Adicionar imagens
+                  <input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={addProductImages} />
+                </Button>
+              </Stack>
+              {productImages.length > 0 && <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 1.2 }}>
+                {productImages.map((image, index) => <Paper key={image.id} variant="outlined" sx={{ position: "relative", overflow: "hidden", borderRadius: 2.5, outline: "2px solid", outlineColor: index === 0 ? "primary.main" : "transparent" }}>
+                  <Box component="img" src={image.preview} alt={`Imagem ${index + 1} de ${nome || "produto"}`} sx={{ display: "block", width: "100%", aspectRatio: "1", objectFit: "cover", bgcolor: "action.hover" }} />
+                  {index === 0 ? <Chip size="small" color="primary" label="Capa" sx={{ position: "absolute", top: 6, left: 6, height: 24, fontWeight: 750 }} /> : <Button size="small" onClick={() => makeCoverImage(image.id)} sx={{ position: "absolute", top: 4, left: 4, px: .8, minWidth: 0, bgcolor: "background.paper", "&:hover": { bgcolor: "background.paper" } }}>Definir capa</Button>}
+                  <IconButton aria-label={`Remover imagem ${index + 1}`} size="small" onClick={() => removeProductImage(image.id)} sx={{ position: "absolute", top: 4, right: 4, bgcolor: "background.paper", "&:hover": { bgcolor: "background.paper", color: "error.main" } }}><CloseRounded fontSize="small" /></IconButton>
+                </Paper>)}
+              </Box>}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={closeProductForm} color="inherit" disabled={savingProduct}>Cancelar</Button><Button type="submit" variant="contained" disabled={savingProduct}>{savingProduct ? "Salvando..." : "Salvar produto"}</Button></DialogActions>
+        </Box>
+      </Dialog>
     </Box>
   );
 }

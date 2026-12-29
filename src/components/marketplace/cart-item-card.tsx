@@ -10,6 +10,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import ProductArt from "./product-art";
 import type { Product } from "@/lib/products";
+import { urlImagemProduto } from "@/lib/product-images";
+import ProductColorSwatch from "./product-color-swatch";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -31,11 +33,11 @@ export default function CartItemCard({ produto, quantidade, cor, selecionado, on
     <Card variant="outlined" sx={{ p: { xs: 1.2, sm: 1.7 }, borderRadius: 3.5, borderColor: selecionado ? "primary.main" : "divider", transition: "border-color .2s, box-shadow .2s", boxShadow: selecionado ? "0 0 0 1px rgba(108, 76, 160, .16)" : "none" }}>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "38px 68px minmax(0, 1fr)", sm: "42px 96px minmax(0, 1fr)" }, alignItems: "center", gap: { xs: 1, sm: 1.8 } }}>
         <Checkbox checked={selecionado} onChange={(event) => onSelecionar(event.target.checked)} slotProps={{ input: { "aria-label": `Selecionar ${produto.nome}` } }} sx={{ p: .5 }} />
-        <Box sx={{ width: "100%", aspectRatio: "1", borderRadius: 2.5, overflow: "hidden", bgcolor: "action.hover" }}><ProductArt kind={produto.kind} variant="mini" /></Box>
+        <Box sx={{ width: "100%", aspectRatio: "1", borderRadius: 2.5, overflow: "hidden", bgcolor: "action.hover" }}>{produto.imagens?.[0] ? <Box component="img" src={urlImagemProduto(produto.imagens[0])} alt={produto.nome} sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ProductArt kind={produto.kind} variant="mini" />}</Box>
         <Box sx={{ minWidth: 0, py: .2 }}>
           <Typography variant="caption" color="text.secondary">{produto.categoria}</Typography>
           <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.3, overflowWrap: "anywhere" }}>{produto.nome}</Typography>
-          {cor && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .35 }}>Cor: {cor}</Typography>}
+          {cor && <Stack direction="row" spacing={.65} sx={{ alignItems: "center", mt: .45 }}><ProductColorSwatch color={cor} size={17} /><Typography variant="caption" color="text.secondary">Cor: {cor}</Typography></Stack>}
           <Stack direction="row" spacing={.8} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: .6 }}>
             <Typography variant="body2" fontWeight={750}>{moeda(preco)} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>/ unidade</Box></Typography>
             {produto.precoDesconto && <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>{moeda(produto.preco)}</Typography>}
