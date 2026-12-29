@@ -34,11 +34,13 @@ import { produtos } from "@/lib/products";
 import { useToast } from "@/components/ui/toast-provider";
 import { useFavorites } from "./favorites-provider";
 import { reviewIntentKey } from "@/lib/review-intent";
+import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
 type ProfileUser = { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
 type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; pagamento?: string; itens: Array<{ productId: number; quantity: number; color?: string; nomeProduto?: string; precoUnitario?: number }> };
+type OrderMessage = { id: number; pedido_id: string; remetente_id: string; mensagem: string; criado_em: string };
 
 const REVIEWS_KEY = "layerup-avaliacoes";
 const ORDERS_KEY = "layerup-pedidos";
@@ -76,6 +78,7 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
   const { ids: favorites, toggle: toggleFavorite } = useFavorites();
   const [reviews, setReviews] = useState<SavedReview[]>([]);
   const [orders, setOrders] = useState<SavedOrder[]>([]);
+  const [orderMessages, setOrderMessages] = useState<Record<string, OrderMessage[]>>({});
   const [catalogo, setCatalogo] = useState(produtos);
   const [saving, setSaving] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
@@ -101,6 +104,10 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     let active = true;
+    void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }).then(({ data, error }) => {
+      if (!active || error) return;
+      setCatalogo(((data ?? []) as ProdutoBanco[]).map(mapearProdutoBanco));
+    });
     const applyUser = (current: ProfileUser | null) => {
       if (!active) return;
       setUser(current);
@@ -128,8 +135,17 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
           const { data: itemRows } = ids.length
             ? await supabase.from("itens_pedido").select("pedido_id,produto_id,nome_produto,cor,quantidade,preco_unitario").in("pedido_id", ids)
             : { data: [] };
+          const { data: messageRows } = ids.length
+            ? await supabase.from("mensagens_pedidos").select("id,pedido_id,remetente_id,mensagem,criado_em").in("pedido_id", ids).order("criado_em", { ascending: true })
+            : { data: [] };
           const { data: reviewRows } = await supabase.from("avaliacoes").select("produto_id,nota,comentario,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
           if (!active) return;
+          const orderCodes = new Map(orderRows.map((order: { id: string; codigo: string }) => [order.id, order.codigo]));
+          setOrderMessages((messageRows ?? []).reduce((grouped: Record<string, OrderMessage[]>, message: OrderMessage) => {
+            const code = orderCodes.get(message.pedido_id);
+            if (code) grouped[code] = [...(grouped[code] ?? []), message];
+            return grouped;
+          }, {}));
           setOrders(orderRows.map((order: { id: string; codigo: string; status: string; forma_entrega: string; forma_pagamento: string; valor_total: number; criado_em: string }) => ({
             id: order.codigo,
             usuarioId: current.id,
@@ -391,6 +407,10 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                         return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" sx={{ flexShrink: 0, fontWeight: 700 }}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
                       })}
                     </Stack>
+                    {(orderMessages[order.id] ?? []).length > 0 && <Paper variant="outlined" sx={{ mt: 1.3, p: { xs: 1.2, sm: 1.5 }, borderRadius: 2, bgcolor: "action.hover" }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: .8 }}>Mensagens da loja</Typography>
+                      <Stack spacing={.8}>{(orderMessages[order.id] ?? []).map((message) => <Box key={message.id} sx={{ px: 1.2, py: .8, borderRadius: 1.8, bgcolor: "background.paper" }}><Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.mensagem}</Typography><Typography variant="caption" color="text.secondary">{new Date(message.criado_em).toLocaleString("pt-BR")}</Typography></Box>)}</Stack>
+                    </Paper>}
                     {order.status === "concluido" && reviewItems.length > 0 && <Paper variant="outlined" sx={{ mt: 1.5, p: { xs: 1.2, sm: 1.5 }, borderRadius: 2, borderColor: "primary.light", bgcolor: "action.hover" }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Como foi sua experiência?</Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .2, mb: .8 }}>Avalie os produtos deste pedido concluído.</Typography>

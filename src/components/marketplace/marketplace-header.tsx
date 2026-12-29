@@ -6,12 +6,14 @@ import AppsRounded from "@mui/icons-material/AppsRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import FavoriteBorderRounded from "@mui/icons-material/FavoriteBorderRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import ManageAccountsOutlined from "@mui/icons-material/ManageAccountsOutlined";
+import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
@@ -46,6 +48,8 @@ type MarketplaceHeaderProps = {
   busca: string;
   onBuscaChange: (value: string) => void;
   catalogo?: Product[];
+  buscaLocal?: boolean;
+  onBuscaEnviar?: (value: string) => void;
 };
 
 const categoriasMenu = {
@@ -65,7 +69,7 @@ const categoriasMenu = {
 const moeda = (valor: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
 const normalizar = (value: string) => value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 
-export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: MarketplaceHeaderProps) {
+export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, buscaLocal = false, onBuscaEnviar }: MarketplaceHeaderProps) {
   const router = useRouter();
   const { mode, toggleMode } = useThemeMode();
   const { itemCount } = useCart();
@@ -75,6 +79,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Acessórios");
   const [authOpen, setAuthOpen] = useState(false);
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [fotoUsuario, setFotoUsuario] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSeller, setIsSeller] = useState(false);
@@ -95,7 +101,21 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
     const trimmed = query.trim();
     if (!trimmed) return;
     setSearchOpen(false);
+    if (buscaLocal) {
+      onBuscaEnviar?.(trimmed);
+      return;
+    }
     router.push(`/busca?q=${encodeURIComponent(trimmed)}`);
+  };
+
+  const selecionarSugestao = (nome: string) => {
+    if (!buscaLocal) {
+      setSearchOpen(false);
+      return;
+    }
+    onBuscaChange(nome);
+    onBuscaEnviar?.(nome);
+    setSearchOpen(false);
   };
 
   const closeCategoryMenu = () => setCategoryAnchor(null);
@@ -112,11 +132,17 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (userMenuAnchor.contains(target) || userMenuPaper.current?.contains(target)) return;
+      if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
+      userMenuCloseTimer.current = null;
       setUserMenuAnchor(null);
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer, true);
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
   }, [userMenuAnchor]);
+
+  useEffect(() => () => {
+    if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
+  }, []);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -127,6 +153,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
     let currentUser: { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } | null = null;
     const definirUsuario = (user: { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } | null) => {
       currentUser = user;
+      setCurrentUserId(user?.id ?? null);
       const request = ++profileRequest;
       setIsAdmin(user?.app_metadata?.tipo_perfil === "admin");
       setIsSeller(user?.app_metadata?.tipo_perfil === "vendedor");
@@ -163,6 +190,22 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
     };
   }, []);
 
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !currentUserId) {
+      setUnreadNotifications(0);
+      return;
+    }
+    let active = true;
+    const atualizarContagem = async () => {
+      const { count } = await supabase.from("notificacoes").select("id", { count: "exact", head: true }).eq("usuario_id", currentUserId).is("lida_em", null);
+      if (active) setUnreadNotifications(count ?? 0);
+    };
+    void atualizarContagem();
+    const interval = window.setInterval(() => void atualizarContagem(), 30000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [currentUserId]);
+
   const abrirMenuUsuario = (anchor: HTMLElement) => {
     if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
     userMenuCloseTimer.current = null;
@@ -181,6 +224,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
       setUserMenuAnchor(null);
     }, 500);
   };
+
+  const estaEmTelaMovel = () => typeof window !== "undefined" && window.matchMedia("(max-width:599.95px)").matches;
 
   const sairDaConta = async () => {
     setUserMenuAnchor(null);
@@ -231,13 +276,13 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
             />
             {searchOpen && Boolean(busca.trim()) && <Paper id="layerup-search-suggestions" role="listbox" elevation={8} sx={{ position: "absolute", zIndex: 20, top: "calc(100% + 8px)", left: 0, right: 0, overflow: "hidden", border: 1, borderColor: "divider", borderRadius: "16px", boxShadow: "0 18px 45px rgba(30,20,45,.18)" }}>
               {suggestions.length ? <Stack sx={{ py: .6 }}>
-                {suggestions.map((product) => <Button key={product.id} component={Link} href={`/produto/${product.id}`} role="option" aria-selected="false" onClick={() => setSearchOpen(false)} color="inherit" sx={{ justifyContent: "flex-start", textAlign: "left", px: 1.2, py: .8, gap: 1.2, borderRadius: 0, minHeight: 66 }}>
+                {suggestions.map((product) => <Button key={product.id} {...(!buscaLocal ? { component: Link, href: `/produto/${product.id}` } : {})} role="option" aria-selected="false" onClick={() => selecionarSugestao(product.nome)} color="inherit" sx={{ justifyContent: "flex-start", textAlign: "left", px: 1.2, py: .8, gap: 1.2, borderRadius: 0, minHeight: 66 }}>
                   {product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt="" sx={{ width: 48, height: 48, borderRadius: "10px", objectFit: "cover", flexShrink: 0 }} /> : <Box sx={{ width: 48, height: 48, borderRadius: "10px", display: "grid", placeItems: "center", flexShrink: 0, bgcolor: "action.hover", color: "primary.main" }}><SearchRounded fontSize="small" /></Box>}
                   <Box sx={{ minWidth: 0, flex: 1 }}><Typography variant="body2" noWrap sx={{ fontWeight: 750 }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary" noWrap>{product.categoria}</Typography></Box>
                   <Typography variant="body2" sx={{ fontWeight: 750, flexShrink: 0 }}>{moeda(product.precoDesconto ?? product.preco)}</Typography>
                 </Button>)}
-                <Button onClick={() => abrirResultados()} endIcon={<SearchRounded />} sx={{ mx: 1, mt: .4, borderRadius: "10px", justifyContent: "space-between" }}>Ver todos os resultados para “{busca.trim()}”</Button>
-              </Stack> : <Box sx={{ p: 2 }}><Typography variant="body2" color="text.secondary">Nenhum produto encontrado.</Typography><Button onClick={() => abrirResultados()} sx={{ mt: .5, px: 0 }}>Abrir busca completa</Button></Box>}
+                <Button onClick={() => abrirResultados()} endIcon={<SearchRounded />} sx={{ mx: 1, mt: .4, borderRadius: "10px", justifyContent: "space-between" }}>{buscaLocal ? `Filtrar produtos por “${busca.trim()}”` : `Ver todos os resultados para “${busca.trim()}”`}</Button>
+              </Stack> : <Box sx={{ p: 2 }}><Typography variant="body2" color="text.secondary">Nenhum produto encontrado.</Typography><Button onClick={() => abrirResultados()} sx={{ mt: .5, px: 0 }}>{buscaLocal ? "Filtrar catálogo" : "Abrir busca completa"}</Button></Box>}
             </Paper>}
           </Box>
         </ClickAwayListener>
@@ -246,11 +291,12 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
           <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}>
             {mode === "light" ? <DarkModeRounded fontSize="small" /> : <LightModeRounded fontSize="small" />}
           </IconButton>
+          {nomeUsuario && <IconButton component={Link} href="/notificacoes" aria-label={unreadNotifications ? `${unreadNotifications} notificações não lidas` : "Notificações"} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}><Badge badgeContent={unreadNotifications} color="error" max={99}><NotificationsNoneRounded fontSize="small" /></Badge></IconButton>}
           <IconButton component={Link} href="/carrinho" aria-label={`Carrinho com ${itemCount} itens`} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}>
             <Badge badgeContent={itemCount} color="primary"><ShoppingBagOutlined fontSize="small" /></Badge>
           </IconButton>
         </Stack>
-        <Button color="inherit" aria-haspopup={nomeUsuario ? "menu" : undefined} aria-expanded={Boolean(userMenuAnchor)} onPointerEnter={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onPointerLeave={agendarFechamentoMenuUsuario} onFocus={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onClick={(event) => { if (!nomeUsuario) setAuthOpen(true); else if (userMenuAnchor) { cancelarFechamentoMenuUsuario(); setUserMenuAnchor(null); } else abrirMenuUsuario(event.currentTarget); }} sx={{ gridColumn: 4, gridRow: 1, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
+        <Button color="inherit" aria-haspopup={nomeUsuario && !estaEmTelaMovel() ? "menu" : undefined} aria-expanded={!estaEmTelaMovel() && Boolean(userMenuAnchor)} onPointerEnter={(event) => { if (nomeUsuario && event.pointerType === "mouse" && !estaEmTelaMovel()) abrirMenuUsuario(event.currentTarget); }} onPointerLeave={() => { if (!estaEmTelaMovel()) agendarFechamentoMenuUsuario(); }} onFocus={(event) => { if (nomeUsuario && !estaEmTelaMovel()) abrirMenuUsuario(event.currentTarget); }} onClick={(event) => { if (!nomeUsuario) setAuthOpen(true); else if (estaEmTelaMovel()) { cancelarFechamentoMenuUsuario(); setUserMenuAnchor(null); router.push("/minha-conta"); } else if (userMenuAnchor) { cancelarFechamentoMenuUsuario(); setUserMenuAnchor(null); } else abrirMenuUsuario(event.currentTarget); }} sx={{ gridColumn: 4, gridRow: 1, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
           <Avatar src={fotoUsuario || undefined} alt={nomeUsuario ? `Foto de ${nomeUsuario}` : "Conta LayerUp"} sx={{ width: 34, height: 34, bgcolor: "secondary.main", color: "primary.main", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
           <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Olá, {nomeUsuario ?? "visitante"}</Typography>
@@ -277,6 +323,12 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
               </MenuItem>
               <MenuItem component={Link} href="/minhas-compras" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
                 <Inventory2Outlined fontSize="small" /> Minhas compras
+              </MenuItem>
+              <MenuItem component={Link} href="/favoritos" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+                <FavoriteBorderRounded fontSize="small" /> Favoritos
+              </MenuItem>
+              <MenuItem component={Link} href="/notificacoes" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+                <Badge badgeContent={unreadNotifications} color="error" max={99}><NotificationsNoneRounded fontSize="small" /></Badge> Notificações
               </MenuItem>
               {(isSeller || isAdmin) && <MenuItem component={Link} href="/painel-vendedor" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
                 <StorefrontOutlined fontSize="small" /> Painel do vendedor
@@ -365,6 +417,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
             <Button component={Link} href="/#catalogo" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Ofertas</Button>
             <Button component={Link} href="/#encomendas" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<AppsRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Peças personalizadas</Button>
             {nomeUsuario && <Button component={Link} href="/minhas-compras" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<Inventory2Outlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Minhas compras</Button>}
+            {nomeUsuario && <Button component={Link} href="/notificacoes" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<Badge badgeContent={unreadNotifications} color="error" max={99}><NotificationsNoneRounded fontSize="small" /></Badge>} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Notificações</Button>}
+            {nomeUsuario && <Button component={Link} href="/favoritos" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<FavoriteBorderRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Favoritos</Button>}
             {isAdmin && <Button component={Link} href="/admin" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<ManageAccountsOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Administração</Button>}
             {(isSeller || isAdmin) && <Button component={Link} href="/painel-vendedor" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Painel do vendedor</Button>}
           </Stack>
@@ -379,6 +433,9 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
           <Button onClick={toggleMode} color="inherit" startIcon={mode === "light" ? <DarkModeRounded /> : <LightModeRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, mt: 1, px: 1.4, borderTop: 1, borderColor: "divider", borderRadius: 0 }}>
             {mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
           </Button>
+          {nomeUsuario && <Button onClick={() => { setMobileMenuOpen(false); void sairDaConta(); }} color="error" startIcon={<LogoutRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 700 }}>
+            Sair da conta
+          </Button>}
         </Box>
       </Drawer>
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />

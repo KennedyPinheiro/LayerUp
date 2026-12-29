@@ -14,6 +14,10 @@ The initial schema migration is `migrations/20261228000000_layerup_marketplace.s
 
 `migrations/20261229110000_avaliacao_variante.sql` stores the purchased color or model with a review, validates that it appears on one of the buyer's accepted, in-production or completed orders, and exposes that variation through the public review projection.
 
+`migrations/20261229120000_mensagens_pedidos.sql` creates private order messages readable and writable only by the buyer and the authorized store seller. Sellers can send messages from the order panel; buyers see them under “Minhas compras”. The panel also allows the seller to accept, cancel, start production, or complete an order.
+
+`migrations/20261229130000_notificacoes_pedidos.sql` creates a buyer-only notification inbox. Order state changes create an internal notification and, when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are configured, send an email through the Resend API. Verify the sender domain in Resend and keep both variables server-only.
+
 The trusted roles are stored in `app_metadata.tipo_perfil`: `admin` for the seeded administrator and `vendedor` for accounts authorized by that Admin. Never set either role in the public signup form or in `user_metadata`. After a role change, the user should sign in again so the session token contains the updated claim.
 
 ## Aplicar a migração ao projeto remoto
@@ -43,11 +47,13 @@ Para habilitar a aplicação Next.js, copie `.env.example` para `.env.local` e c
 
 ## Estado da integração
 
-O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos vinculados à conta autenticada e histórico de pedidos também usam as tabelas remotas. Favoritos não são salvos para visitantes nem migrados entre contas; ao tentar favoritar como visitante, a aplicação pede login e conclui a ação após a autenticação. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços e estoque no banco e registra o pedido.
+O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos vinculados à conta autenticada, histórico de pedidos, mensagens privadas entre comprador e loja e notificações também usam as tabelas remotas. Favoritos não são salvos para visitantes nem migrados entre contas; ao tentar favoritar como visitante, a aplicação pede login e conclui a ação após a autenticação. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços e estoque no banco e registra o pedido.
 
 Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; as versões `20261228000000` até `20261228060000` devem aparecer como aplicadas. O status local e remoto precisa coincidir.
 
 O QR de conexão do Baileys é servido pelo processo Node.js persistente `npm run whatsapp:service`. O Next.js autentica o Admin ou vendedor e encaminha apenas as operações da sessão do próprio usuário para esse serviço por `WHATSAPP_SERVICE_URL` e `WHATSAPP_SERVICE_TOKEN`. As credenciais pareadas ficam em `WHATSAPP_SESSION_DIR`, fora do Git; use armazenamento persistente e privado na hospedagem. Admin e vendedor mantêm sessões separadas. O vínculo por QR está implementado; o envio automático de avisos de novas encomendas ainda precisa ser conectado.
+
+Os e-mails de mudança de estado de pedido usam a API HTTP do Resend no servidor. Configure `RESEND_API_KEY` e `RESEND_FROM_EMAIL` nas variáveis de ambiente da implantação, com um remetente de domínio verificado no Resend. A caixa interna de notificações funciona pelo Supabase mesmo quando o e-mail não está configurado.
 
 Run `npx supabase --help` to see the available CLI commands, or read the [local development guide](https://supabase.com/docs/guides/local-development).
 
