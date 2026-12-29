@@ -33,6 +33,9 @@ import { useToast } from "@/components/ui/toast-provider";
 
 const moeda = (valor: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
 const chaveItem = (item: Pick<CartEntry, "productId" | "color">) => `${item.productId}::${item.color ?? ""}`;
+const PENDING_CHECKOUT_KEY = "layerup-checkout-pendente";
+
+type PendingCheckout = { selectedKeys: string[]; formaEntrega: string; formaPagamento: string };
 
 export default function CartView() {
   const { items, itemCount, setQuantity, removeItem } = useCart();
@@ -80,6 +83,30 @@ export default function CartView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keysSignature]);
 
+  useEffect(() => {
+    let pending: PendingCheckout | null = null;
+    try {
+      const stored = sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+      if (stored) pending = JSON.parse(stored) as PendingCheckout;
+    } catch {
+      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    }
+    if (!pending || !Array.isArray(pending.selectedKeys)) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) {
+        setAuthOpen(true);
+        return;
+      }
+      setSelectedKeys(new Set(pending?.selectedKeys));
+      setFormaEntrega(pending?.formaEntrega ?? "combinar");
+      setFormaPagamento(pending?.formaPagamento ?? "a_combinar");
+      setCheckoutOpen(true);
+      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    });
+  }, []);
+
   const selectedLines = linhas.filter((item) => selectedKeys.has(item.key));
   const subtotal = selectedLines.reduce((total, item) => total + item.preco * item.quantity, 0);
   const itemSavings = selectedLines.reduce((total, item) => total + ((item.produto.preco - item.preco) * item.quantity), 0);
@@ -124,6 +151,12 @@ export default function CartView() {
     }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
+      try {
+        sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ selectedKeys: [...selectedKeys], formaEntrega, formaPagamento } satisfies PendingCheckout));
+      } catch {
+        showToast("error", "Não foi possível preservar os dados da compra. Tente novamente.");
+        return;
+      }
       setCheckoutOpen(false);
       setAuthOpen(true);
       return;
@@ -138,9 +171,27 @@ export default function CartView() {
       return;
     }
     selectedLines.forEach((item) => removeItem(item.productId, item.color));
+    sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
     setSelectedKeys(new Set());
     setCheckoutOpen(false);
     showToast("success", "Pedido registrado. A forma de pagamento escolhida foi informada à equipe da loja.");
+  };
+
+  const retomarCheckout = () => {
+    setAuthOpen(false);
+    try {
+      const stored = sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+      if (stored) {
+        const pending = JSON.parse(stored) as PendingCheckout;
+        setSelectedKeys(new Set(pending.selectedKeys));
+        setFormaEntrega(pending.formaEntrega);
+        setFormaPagamento(pending.formaPagamento);
+      }
+      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    } catch {
+      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    }
+    setCheckoutOpen(true);
   };
 
   return (
@@ -225,7 +276,7 @@ export default function CartView() {
         <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setRemoveDialogOpen(false)} color="inherit">Manter no carrinho</Button><Button variant="contained" color="error" onClick={confirmRemoval}>Remover</Button></DialogActions>
       </Dialog>
 
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void revisarPedido(); }} description="Entre ou crie sua conta para registrar e acompanhar este pedido." />
+      <AuthDialog open={authOpen} onClose={() => { setAuthOpen(false); sessionStorage.removeItem(PENDING_CHECKOUT_KEY); }} onAuthenticated={retomarCheckout} description="Entre ou crie sua conta para continuar a compra. Seus itens e preferências serão mantidos." />
     </Box>
   );
 }

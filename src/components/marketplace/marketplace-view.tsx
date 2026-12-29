@@ -36,6 +36,7 @@ export default function MarketplaceView() {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("Todos");
   const [catalogo, setCatalogo] = useState(produtos);
+  const [highlightIds, setHighlightIds] = useState<number[]>([]);
   const router = useRouter();
   const { showToast } = useToast();
   const [modalEncomenda, setModalEncomenda] = useState(false);
@@ -54,21 +55,33 @@ export default function MarketplaceView() {
     }
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
-      void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }).then(({ data, error }) => {
+      void Promise.all([
+        supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }),
+        supabase.rpc("layerup_listar_destaques_home"),
+      ]).then(([catalogResult, highlightsResult]) => {
         if (!active) return;
-        if (error) {
-          showToast("error", `Não foi possível carregar o catálogo: ${error.message}`);
+        if (catalogResult.error) {
+          showToast("error", `Não foi possível carregar o catálogo: ${catalogResult.error.message}`);
           return;
         }
-        setCatalogo(((data ?? []) as ProdutoBanco[]).map(mapearProdutoBanco));
+        const mapped = ((catalogResult.data ?? []) as ProdutoBanco[]).map(mapearProdutoBanco);
+        setCatalogo(mapped);
+        setHighlightIds(highlightsResult.error
+          ? mapped.sort((a, b) => Number(Boolean(b.destaqueHome)) - Number(Boolean(a.destaqueHome)) || Number(Boolean(b.precoDesconto)) - Number(Boolean(a.precoDesconto)) || b.id - a.id).slice(0, 12).map((product) => product.id)
+          : ((highlightsResult.data ?? []) as ProdutoBanco[]).map((product) => Number(product.id)));
       });
     }
     return () => { active = false; };
   }, [showToast]);
-  const produtosFiltrados = useMemo(() => catalogo.filter((produto) => {
+  const produtosDestaque = useMemo(() => {
+    if (!highlightIds.length) return catalogo.slice(0, 12);
+    const productsById = new Map(catalogo.map((product) => [product.id, product]));
+    return highlightIds.map((id) => productsById.get(id)).filter((product): product is (typeof catalogo)[number] => Boolean(product));
+  }, [catalogo, highlightIds]);
+  const produtosFiltrados = useMemo(() => produtosDestaque.filter((produto) => {
     const combinaBusca = `${produto.nome} ${produto.categoria}`.toLocaleLowerCase("pt-BR").includes(busca.toLocaleLowerCase("pt-BR"));
     return combinaBusca && (categoria === "Todos" || produto.categoria === categoria);
-  }), [busca, categoria, catalogo]);
+  }), [busca, categoria, produtosDestaque]);
 
   const enviarEncomenda = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -133,7 +146,7 @@ export default function MarketplaceView() {
         <Box id="catalogo" sx={{ scrollMarginTop: 100, pt: { xs: 2, md: 3 } }}>
           <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "flex-end" }, gap: 2 }}>
             <Box><Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>Escolha algo especial</Typography><Typography variant="h4" sx={{ mt: .2, fontSize: { xs: "1.65rem", sm: "2rem" }, fontWeight: 800, letterSpacing: "-.045em" }}>Destaques da loja</Typography></Box>
-            <Button variant="text" endIcon={<ArrowForwardRounded />} sx={{ px: 0 }}>Ver todos</Button>
+            <Button variant="text" endIcon={<ArrowForwardRounded />} onClick={() => router.push("/busca?q=")} sx={{ px: 0 }}>Ver todos</Button>
           </Stack>
           <Stack direction="row" spacing={{ xs: .65, sm: 1 }} sx={{ mt: { xs: 1.6, sm: 2.5 }, mb: { xs: 1.6, sm: 2.5 }, overflowX: "auto", pb: .5, "&::-webkit-scrollbar": { display: "none" } }}>
             {categorias.map((item) => <Chip key={item} label={item} onClick={() => setCategoria(item)} variant={categoria === item ? "filled" : "outlined"} color={categoria === item ? "primary" : "default"} sx={{ fontWeight: categoria === item ? 700 : 550, borderColor: "divider", flexShrink: 0, height: { xs: 33, sm: 37 }, px: { xs: .1, sm: .4 }, fontSize: { xs: ".75rem", sm: ".8125rem" } }} />)}

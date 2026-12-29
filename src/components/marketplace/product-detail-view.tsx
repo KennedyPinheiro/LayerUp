@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowBackIosNewRounded from "@mui/icons-material/ArrowBackIosNewRounded";
 import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded";
@@ -42,11 +43,18 @@ import { urlImagemProduto } from "@/lib/product-images";
 
 const moeda = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+const PENDING_BUY_NOW_KEY = "layerup-comprar-agora-pendente";
+
+type PendingBuyNow = { productId: number; quantity: number; color: string };
+
 export default function ProductDetailView({ produto }: { produto: Product }) {
+  const router = useRouter();
   const [quantidade, setQuantidade] = useState(1);
   const [authOpen, setAuthOpen] = useState(false);
   const [confirmAddOpen, setConfirmAddOpen] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
+  const [buyNowAfterLogin, setBuyNowAfterLogin] = useState(false);
+  const buyNowHandled = useRef(false);
   const [imageIndex, setImageIndex] = useState(0);
   const [corSelecionada, setCorSelecionada] = useState("");
   const { addItem } = useCart();
@@ -86,7 +94,63 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
     setAuthOpen(true);
   };
 
-  const addAfterLogin = () => setConfirmAddOpen(true);
+  const comprarAgora = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      showToast("error", "Não foi possível conectar ao Supabase para iniciar a compra.");
+      return;
+    }
+    setCheckingAuth(true);
+    try {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) {
+        sessionStorage.setItem(PENDING_BUY_NOW_KEY, JSON.stringify({ productId: produto.id, quantity: quantidade, color: corSelecionada } satisfies PendingBuyNow));
+        setBuyNowAfterLogin(true);
+        setAuthOpen(true);
+        return;
+      }
+      adicionarProduto();
+      router.push("/carrinho");
+    } catch {
+      showToast("error", "Não foi possível verificar sua sessão. Entre e tente novamente.");
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
+
+  const handleAfterLogin = () => {
+    setAuthOpen(false);
+    if (buyNowAfterLogin) {
+      setBuyNowAfterLogin(false);
+      adicionarProduto();
+      router.push("/carrinho");
+    } else {
+      setConfirmAddOpen(true);
+    }
+  };
+
+  useEffect(() => {
+    let pending: PendingBuyNow | null = null;
+    try {
+      const stored = sessionStorage.getItem(PENDING_BUY_NOW_KEY);
+      if (stored) pending = JSON.parse(stored) as PendingBuyNow;
+    } catch {
+      sessionStorage.removeItem(PENDING_BUY_NOW_KEY);
+    }
+    if (!pending || pending.productId !== produto.id) return;
+    if (buyNowHandled.current) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return;
+      if (buyNowHandled.current) return;
+      buyNowHandled.current = true;
+      addItem(pending!.productId, pending!.quantity, pending!.color || undefined);
+      sessionStorage.removeItem(PENDING_BUY_NOW_KEY);
+      showToast("success", "Produto adicionado. Continue a compra no carrinho.");
+      router.push("/carrinho");
+    });
+  }, [addItem, produto.id, router, showToast]);
 
   useEffect(() => {
     setCorSelecionada(coresDisponiveis[0] ?? "");
@@ -109,7 +173,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             <Box sx={{ position: "relative" }}>
               <Box key={imageIndex} className="layerup-gallery-swap">
                 {produto.imagens?.[imageIndex]
-                  ? <Box component="img" src={urlImagemProduto(produto.imagens[imageIndex])} alt={`${produto.nome} — imagem ${imageIndex + 1}`} sx={{ display: "block", width: "100%", height: { xs: 330, sm: 430, lg: 520 }, objectFit: "contain", borderRadius: { xs: 3, sm: 4 }, bgcolor: "action.hover" }} />
+                  ? <Box component="img" src={urlImagemProduto(produto.imagens[imageIndex])} alt={`${produto.nome} — imagem ${imageIndex + 1}`} sx={{ display: "block", width: "100%", height: { xs: 285, sm: 430, lg: 520 }, objectFit: "contain", borderRadius: { xs: 2.5, sm: 4 }, bgcolor: "action.hover" }} />
                   : <ProductArt kind={produto.kind} variant="detail" imageIndex={imageIndex} />}
               </Box>
               {produto.tag && <Chip label={produto.tag} color="primary" sx={{ position: "absolute", top: { xs: 12, sm: 18 }, left: { xs: 12, sm: 18 }, fontWeight: 750 }} />}
@@ -159,9 +223,12 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
                 <Typography sx={{ fontWeight: 750 }}>{quantidade}</Typography>
                 <IconButton size="small" aria-label="Aumentar quantidade" disabled={typeof estoque === "number" && quantidade >= estoque} onClick={() => setQuantidade((atual) => atual + 1)}><AddRounded fontSize="small" /></IconButton>
               </Stack>
-              <Button fullWidth variant="contained" size="large" startIcon={checkingAuth ? <CircularProgress size={18} color="inherit" /> : <ShoppingBagOutlined />} disabled={checkingAuth || (typeof estoque === "number" && estoque <= 0)} onClick={handleAddToCart} sx={{ borderRadius: 3, minHeight: 48 }}>
-                {checkingAuth ? "Verificando acesso..." : typeof estoque === "number" && estoque <= 0 ? "Sem estoque" : "Adicionar ao carrinho"}
-              </Button>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ flex: 1 }}>
+                <Button fullWidth variant="contained" size="large" startIcon={checkingAuth ? <CircularProgress size={18} color="inherit" /> : <ArrowForwardIosRounded />} disabled={checkingAuth || (typeof estoque === "number" && estoque <= 0)} onClick={() => void comprarAgora()} sx={{ borderRadius: 2.5, minHeight: 48, flex: 1 }}>Comprar agora</Button>
+                <Button fullWidth variant="outlined" size="large" startIcon={<ShoppingBagOutlined />} disabled={checkingAuth || (typeof estoque === "number" && estoque <= 0)} onClick={handleAddToCart} sx={{ borderRadius: 2.5, minHeight: 48, flex: 1 }}>
+                  {checkingAuth ? "Verificando acesso..." : typeof estoque === "number" && estoque <= 0 ? "Sem estoque" : "Adicionar ao carrinho"}
+                </Button>
+              </Stack>
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.3 }}>Retirada ou entrega combinada diretamente com o vendedor.</Typography>
           </Paper>
@@ -172,7 +239,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
           <ScrollReveal><Box id="avaliacoes" sx={{ scrollMarginTop: 100 }}><ProductReviews produto={produto} /></Box></ScrollReveal>
         </Box>
       </Container>
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={addAfterLogin} description="Entre ou crie sua conta para adicionar este produto ao carrinho." />
+      <AuthDialog open={authOpen} onClose={() => { setAuthOpen(false); setBuyNowAfterLogin(false); sessionStorage.removeItem(PENDING_BUY_NOW_KEY); }} onAuthenticated={handleAfterLogin} description="Entre ou crie sua conta para continuar a compra." />
       <Dialog open={confirmAddOpen} onClose={() => setConfirmAddOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800 }}>Confirmar produto no carrinho</DialogTitle>
         <DialogContent>

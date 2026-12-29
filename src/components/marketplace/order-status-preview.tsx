@@ -4,8 +4,6 @@ import { Fragment } from "react";
 import { useEffect, useState } from "react";
 import ArrowDownwardRounded from "@mui/icons-material/ArrowDownwardRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
-import RadioButtonCheckedRounded from "@mui/icons-material/RadioButtonCheckedRounded";
-import RadioButtonUncheckedRounded from "@mui/icons-material/RadioButtonUncheckedRounded";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -36,13 +34,11 @@ export default function OrderStatusPreview() {
         <Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Da ideia à entrega</Typography>
         <Typography variant="caption" color="text.secondary">Etapas de uma encomenda personalizada</Typography>
       </Box>
-      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "stretch", md: "center" }, gap: { xs: .4, md: 1.1 } }}>
+      <Box aria-label={`Etapas de uma encomenda. Etapa em destaque: ${etapas[etapaAtual].nome}.`} sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "stretch", md: "center" }, gap: { xs: .4, md: 1.1 } }}>
         {etapas.map((etapa, index) => (
           <Fragment key={etapa.nome}>
-            <Stack direction="row" spacing={1} sx={{ boxSizing: "border-box", flex: "1 1 0", minWidth: 0, minHeight: 76, p: { xs: 1.4, sm: 1.6 }, borderRadius: "14px", border: 1, borderColor: etapaAtual === index ? "primary.main" : "divider", bgcolor: etapaAtual === index ? "action.selected" : "background.paper", boxShadow: etapaAtual === index ? "inset 0 0 0 1px rgba(126,91,207,.08)" : "none", alignItems: "center", transition: "border-color 350ms ease, background-color 350ms ease, box-shadow 350ms ease, transform 350ms ease", transform: etapaAtual === index ? "translateY(-2px)" : "none" }}>
-              <Box sx={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: etapaAtual === index ? "primary.main" : "action.hover", color: etapaAtual === index ? "primary.contrastText" : "text.disabled", transition: "background-color 350ms ease, color 350ms ease, transform 350ms ease", transform: etapaAtual === index ? "scale(1.06)" : "scale(1)" }}>
-                {etapaAtual === index ? <RadioButtonCheckedRounded sx={{ fontSize: 16 }} /> : <RadioButtonUncheckedRounded sx={{ fontSize: 16 }} />}
-              </Box>
+            <Stack direction="row" spacing={1} sx={{ boxSizing: "border-box", flex: "1 1 0", minWidth: 0, minHeight: { xs: 64, sm: 76 }, p: { xs: 1.2, sm: 1.6 }, borderRadius: "14px", border: 1, borderColor: etapaAtual === index ? "primary.main" : "divider", bgcolor: etapaAtual === index ? "action.selected" : "background.paper", boxShadow: etapaAtual === index ? "inset 0 0 0 1px rgba(126,91,207,.08)" : "none", alignItems: "center", transition: "border-color 350ms ease, background-color 350ms ease, box-shadow 350ms ease" }}>
+              <Box aria-hidden="true" sx={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: etapaAtual === index ? "primary.main" : "action.hover", color: etapaAtual === index ? "primary.contrastText" : "text.secondary", fontSize: 13, fontWeight: 800, transition: "background-color 350ms ease, color 350ms ease" }}>{index + 1}</Box>
               <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                 <Typography variant="body2" sx={{ fontWeight: 750, lineHeight: 1.35, color: etapaAtual === index ? "primary.main" : "text.primary", transition: "color 350ms ease" }}>{etapa.nome}</Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .25, fontSize: 11, lineHeight: 1.4, overflowWrap: "anywhere" }}>{etapa.detalhe}</Typography>

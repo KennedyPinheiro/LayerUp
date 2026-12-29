@@ -28,7 +28,7 @@ export default function LegalDocumentDialog({ open, document, onClose, onDocumen
   const title = isTerms ? "Termos de Uso" : "Aviso de Privacidade";
 
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" scroll="paper" aria-labelledby="legal-document-title" slotProps={{ paper: { sx: { maxHeight: "min(84dvh, 780px)", borderRadius: { xs: "18px", sm: "22px" }, overflow: "hidden" } } }}>
-    <DialogTitle id="legal-document-title" sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2, borderBottom: 1, borderColor: "divider" }}>
+    <DialogTitle component="div" id="legal-document-title" sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2, borderBottom: 1, borderColor: "divider" }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", pr: 5 }}>
         <Box sx={{ width: 42, height: 42, borderRadius: "13px", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: "action.hover", color: "primary.main" }}>{isTerms ? <GavelRounded /> : <PolicyOutlined />}</Box>
         <Box sx={{ minWidth: 0 }}>

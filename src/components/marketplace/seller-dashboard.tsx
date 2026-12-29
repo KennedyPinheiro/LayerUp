@@ -16,12 +16,14 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import Checkbox from "@mui/material/Checkbox";
 import Container from "@mui/material/Container";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
@@ -43,7 +45,7 @@ import { productColorPalette } from "@/lib/product-colors";
 import { useToast } from "@/components/ui/toast-provider";
 
 type ManagedProduct = Product & { quantidade: number; cores: string[]; visivel: boolean };
-type ReviewRecord = { productId: number; rating: number; comment: string; date?: string };
+type ReviewRecord = { productId: number; rating: number; comment: string; date?: string; variante?: string | null };
 type CustomRequest = { id: string; nome: string; descricao: string; dimensoes: string; data: string; status: string };
 type StoreOrder = { id: string; codigo: string; status: string; forma_pagamento: string; forma_entrega: string; valor_total: number; criado_em: string; itens_pedido: { nome_produto: string; cor: string; quantidade: number; preco_unitario: number }[] };
 type SellerUser = { id: string; email?: string; app_metadata?: Record<string, unknown> };
@@ -83,6 +85,9 @@ export default function SellerDashboard() {
   const [cores, setCores] = useState<string[]>(["Lilás", "Preto", "Branco"]);
   const [customColor, setCustomColor] = useState("#9b78d1");
   const [kind, setKind] = useState<Product["kind"]>("chaveiro");
+  const [destaqueHome, setDestaqueHome] = useState(false);
+  const [limiteDestaques, setLimiteDestaques] = useState("12");
+  const [savingHomeSettings, setSavingHomeSettings] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -111,20 +116,23 @@ export default function SellerDashboard() {
         showToast("error", `Não foi possível carregar o catálogo do Supabase: ${productError.message}`);
         return;
       }
-      let rows = (productRows ?? []) as ProdutoBanco[];
+      const rows = (productRows ?? []) as ProdutoBanco[];
       const mappedProducts = rows.map(mapearProdutoBanco);
       setManagedProducts(mappedProducts);
       localStorage.setItem(PRODUCTS_KEY, JSON.stringify(mappedProducts));
+      const { data: storeSettings } = await supabase.from("configuracoes_loja").select("limite_destaques").eq("id", true).maybeSingle();
+      if (!active) return;
+      if (storeSettings?.limite_destaques) setLimiteDestaques(String(storeSettings.limite_destaques));
 
       const [{ data: reviewRows }, { data: requestRows }, { data: orderRows, error: orderError }] = await Promise.all([
-        supabase.from("avaliacoes_publicas").select("produto_id,nota,comentario,criado_em").order("criado_em", { ascending: false }),
+        supabase.from("avaliacoes_publicas").select("produto_id,nota,comentario,variante,criado_em").order("criado_em", { ascending: false }),
         supabase.from("encomendas_personalizadas").select("id,codigo,nome_peca,descricao,medidas_cm,status,criado_em").order("criado_em", { ascending: false }),
         supabase.from("pedidos").select("id,codigo,status,forma_pagamento,forma_entrega,valor_total,criado_em,itens_pedido(nome_produto,cor,quantidade,preco_unitario)").order("criado_em", { ascending: false }),
       ]);
       if (!active) return;
       if (orderError) showToast("error", `Não foi possível carregar os pedidos da loja: ${orderError.message}`);
       setOrders((orderRows ?? []) as StoreOrder[]);
-      setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
+      setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; variante?: string | null; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, variante: review.variante ?? null, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
       setRequests((requestRows ?? []).map((request: { id: string; codigo: string; nome_peca: string; descricao: string; medidas_cm: string; status: string; criado_em: string }) => ({ id: request.id, nome: request.nome_peca, descricao: request.descricao, dimensoes: request.medidas_cm, data: new Date(request.criado_em).toLocaleDateString("pt-BR"), status: request.status })));
     };
     void carregarPainel();
@@ -188,13 +196,13 @@ export default function SellerDashboard() {
   const openNewProduct = () => {
     clearImageDrafts();
     setEditId(null);
-    setNome(""); setCategoria("Acessórios"); setPreco(""); setPrecoDesconto(""); setQuantidade("1"); setCores(["Lilás", "Preto", "Branco"]); setKind("chaveiro"); setFormOpen(true);
+    setNome(""); setCategoria("Acessórios"); setPreco(""); setPrecoDesconto(""); setQuantidade("1"); setCores(["Lilás", "Preto", "Branco"]); setKind("chaveiro"); setDestaqueHome(false); setFormOpen(true);
   };
 
   const openEditProduct = (product: ManagedProduct) => {
     clearImageDrafts();
     setProductImages((product.imagens ?? []).map((path) => ({ id: crypto.randomUUID(), path, preview: urlImagemProduto(path) })));
-    setEditId(product.id); setNome(product.nome); setCategoria(product.categoria); setPreco(String(product.preco)); setPrecoDesconto(product.precoDesconto ? String(product.precoDesconto) : ""); setQuantidade(String(product.quantidade)); setCores([...product.cores]); setKind(product.kind); setFormOpen(true);
+    setEditId(product.id); setNome(product.nome); setCategoria(product.categoria); setPreco(String(product.preco)); setPrecoDesconto(product.precoDesconto ? String(product.precoDesconto) : ""); setQuantidade(String(product.quantidade)); setCores([...product.cores]); setKind(product.kind); setDestaqueHome(Boolean(product.destaqueHome)); setFormOpen(true);
   };
 
   const saveProduct = async (event: FormEvent<HTMLFormElement>) => {
@@ -213,7 +221,7 @@ export default function SellerDashboard() {
       showToast("error", "Cada produto pode ter no máximo 8 imagens.");
       return;
     }
-    const updated: ManagedProduct = { ...base, nome: nome.trim(), categoria, preco: parsedPrice, precoDesconto: parsedDiscount, kind, quantidade: parsedQuantity, cores: availableColors, visivel: existing?.visivel ?? true, imagens: existing?.imagens ?? [] };
+    const updated: ManagedProduct = { ...base, nome: nome.trim(), categoria, preco: parsedPrice, precoDesconto: parsedDiscount, kind, quantidade: parsedQuantity, cores: availableColors, visivel: existing?.visivel ?? true, destaqueHome, imagens: existing?.imagens ?? [] };
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !user?.id || !sellerAllowed) {
       showToast("error", "Entre com a conta vendedora para salvar no Supabase.");
@@ -305,6 +313,40 @@ export default function SellerDashboard() {
     showToast("success", visivel ? "Produto publicado na loja." : "Produto ocultado da loja.");
   };
 
+  const toggleHomeHighlight = async (id: number) => {
+    const product = managedProducts.find((item) => item.id === id);
+    const supabase = getSupabaseBrowserClient();
+    if (!product || !supabase) return;
+    const destaqueHome = !product.destaqueHome;
+    const { error } = await supabase.from("produtos").update({ destaque_home: destaqueHome }).eq("id", id);
+    if (error) {
+      showToast("error", `Não foi possível atualizar o destaque: ${error.message}`);
+      return;
+    }
+    const next = managedProducts.map((item) => item.id === id ? { ...item, destaqueHome } : item);
+    setManagedProducts(next);
+    localStorage.setItem(PRODUCTS_KEY, JSON.stringify(next));
+    showToast("success", destaqueHome ? "Produto incluído nas escolhas da loja." : "Produto removido das escolhas da loja.");
+  };
+
+  const saveHomeSettings = async () => {
+    const limit = Number(limiteDestaques);
+    if (!Number.isInteger(limit) || limit < 4 || limit > 24) {
+      showToast("error", "Defina um limite entre 4 e 24 produtos.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setSavingHomeSettings(true);
+    const { error } = await supabase.from("configuracoes_loja").upsert({ id: true, limite_destaques: limit }, { onConflict: "id" });
+    setSavingHomeSettings(false);
+    if (error) {
+      showToast("error", `Não foi possível salvar o limite da home: ${error.message}`);
+      return;
+    }
+    showToast("success", `A home exibirá até ${limit} produtos em destaque.`);
+  };
+
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
       <MarketplaceHeader busca="" onBuscaChange={() => undefined} />
@@ -317,20 +359,29 @@ export default function SellerDashboard() {
         </Paper>
 
         {!user ? <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, textAlign: "center", borderRadius: 2.75 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Entre com uma conta autorizada</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>O painel é liberado pelo Admin LayerUp.</Typography><Button onClick={() => setAuthOpen(true)} variant="contained" sx={{ mt: 2 }}>Entrar</Button></Paper> : !sellerAllowed ? <Alert severity="warning" sx={{ borderRadius: 2.5 }}>Esta conta ainda não tem acesso ao painel. Peça ao Admin LayerUp para autorizar o e-mail cadastrado.</Alert> : <>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2.5, overflowX: { xs: "auto", sm: "visible" }, pb: { xs: .5, sm: 0 } }}>
-            {[{ id: "resumo" as const, label: "Visão geral", icon: <StorefrontOutlined /> }, { id: "produtos" as const, label: "Produtos", icon: <Inventory2Outlined /> }, { id: "pedidos" as const, label: "Pedidos", icon: <ShoppingBagOutlined /> }, { id: "avaliacoes" as const, label: "Avaliações", icon: <ReviewsOutlined /> }, { id: "encomendas" as const, label: "Encomendas", icon: <WhatsApp /> }].map((item) => <Button key={item.id} onClick={() => setPanel(item.id)} startIcon={item.icon} color={panel === item.id ? "primary" : "inherit"} variant={panel === item.id ? "contained" : "outlined"} sx={{ flexShrink: 0, borderRadius: 2 }}>{item.label}</Button>)}
+          <Stack direction="row" spacing={.8} sx={{ mb: 2.5, overflowX: "auto", pb: .5, scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+            {[{ id: "resumo" as const, label: "Visão geral", icon: <StorefrontOutlined /> }, { id: "produtos" as const, label: "Produtos", icon: <Inventory2Outlined /> }, { id: "pedidos" as const, label: "Pedidos", icon: <ShoppingBagOutlined /> }, { id: "avaliacoes" as const, label: "Avaliações", icon: <ReviewsOutlined /> }, { id: "encomendas" as const, label: "Encomendas", icon: <WhatsApp /> }].map((item) => <Button key={item.id} onClick={() => setPanel(item.id)} startIcon={item.icon} color={panel === item.id ? "primary" : "inherit"} variant={panel === item.id ? "contained" : "outlined"} sx={{ minHeight: 42, flexShrink: 0, borderRadius: 2, whiteSpace: "nowrap" }}>{item.label}</Button>)}
           </Stack>
           {panel === "resumo" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
             {[{ label: "Produtos cadastrados", value: managedProducts.length, detail: `${visibleCount} visíveis`, icon: <Inventory2Outlined /> }, { label: "Estoque baixo", value: lowStockCount, detail: "3 unidades ou menos", icon: <StorefrontOutlined /> }, { label: "Pedidos", value: orders.length, detail: "compras registradas", icon: <ShoppingBagOutlined /> }, { label: "Encomendas", value: requests.length, detail: "solicitações personalizadas", icon: <WhatsApp /> }].map((metric) => <Paper key={metric.label} variant="outlined" sx={{ height: "100%", minHeight: 142, p: { xs: 1.6, sm: 2.3 }, borderRadius: { xs: 2.5, sm: 3 }, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 1.5, overflow: "hidden" }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{metric.label}</Typography><Box sx={{ width: 36, height: 36, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 2.2, bgcolor: "action.hover", color: "primary.main" }}>{metric.icon}</Box></Stack><Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 1 }}><Typography variant="h4" sx={{ fontWeight: 850, lineHeight: 1 }}>{metric.value}</Typography><Typography variant="caption" color="text.secondary" sx={{ textAlign: "right" }}>{metric.detail}</Typography></Stack></Paper>)}
-            <Paper variant="outlined" sx={{ gridColumn: "1 / -1", p: { xs: 2.2, sm: 3 }, borderRadius: 2.75 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Atalhos da loja</Typography><Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 1.5 }}><Button onClick={openNewProduct} startIcon={<AddRounded />} variant="contained">Novo produto</Button><Button onClick={() => setPanel("encomendas")} startIcon={<WhatsApp />} variant="outlined">Ver encomendas personalizadas</Button></Stack></Paper>
+            <Paper variant="outlined" sx={{ gridColumn: "1 / -1", p: { xs: 2.2, sm: 3 }, borderRadius: 2.75 }}>
+              <Typography variant="h6" sx={{ fontWeight: 800 }}>Vitrine da home</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: .4 }}>A home prioriza suas escolhas, produtos em promoção e mais vendidos. Se faltar algum grupo, completa o limite com outros produtos visíveis.</Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ mt: 1.7, alignItems: { sm: "center" } }}>
+                <TextField label="Máximo de destaques" type="number" value={limiteDestaques} onChange={(event) => setLimiteDestaques(event.target.value)} slotProps={{ htmlInput: { min: 4, max: 24, step: 1 } }} sx={{ width: { xs: "100%", sm: 210 } }} />
+                <Button variant="contained" onClick={saveHomeSettings} disabled={savingHomeSettings}>{savingHomeSettings ? "Salvando..." : "Salvar limite"}</Button>
+                <Button onClick={openNewProduct} startIcon={<AddRounded />} variant="outlined">Novo produto</Button>
+                <Button onClick={() => setPanel("encomendas")} startIcon={<WhatsApp />} variant="text">Encomendas personalizadas</Button>
+              </Stack>
+            </Paper>
           </Box>}
 
           {panel === "produtos" && <Stack spacing={1.3}>
             {!managedProducts.length && <Alert severity="info" sx={{ borderRadius: 3 }}>Seu catálogo está vazio. Cadastre um produto para começar a vender.</Alert>}
             {managedProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: { xs: 2.5, sm: 2.75 }, display: "grid", gridTemplateColumns: { xs: "68px minmax(0,1fr)", sm: "100px minmax(0,1fr) auto" }, gap: { xs: 1.3, sm: 2 }, alignItems: "center", overflow: "hidden", opacity: product.visivel ? 1 : .68 }}>
               {product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="mini" />}
-              <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}><Stack direction="row" spacing={.8} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{product.nome}</Typography><Chip size="small" label={product.visivel ? "Visível" : "Oculto"} color={product.visivel ? "success" : "default"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .5, overflowWrap: "anywhere" }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}{product.precoDesconto ? <Box component="span" sx={{ ml: .8, textDecoration: "line-through", opacity: .72 }}>R$ {product.preco.toFixed(2).replace(".", ",")}</Box> : null} · estoque {product.quantidade}</Typography><Stack direction="row" spacing={.75} sx={{ alignItems: "center", mt: 1, flexWrap: "wrap" }}>{product.cores.map((color) => <ProductColorSwatch key={color} color={color} size={25} />)}</Stack></Box>
-              <Stack direction={{ xs: "row", sm: "column" }} sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, justifyContent: "flex-end", gap: .6 }}><Button size="small" onClick={() => openEditProduct(product)}>Editar</Button><Button size="small" color={product.visivel ? "inherit" : "primary"} startIcon={product.visivel ? <VisibilityOffOutlined /> : <VisibilityOutlined />} onClick={() => toggleVisibility(product.id)}>{product.visivel ? "Ocultar" : "Exibir"}</Button></Stack>
+              <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}><Stack direction="row" spacing={.8} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{product.nome}</Typography><Chip size="small" label={product.visivel ? "Visível" : "Oculto"} color={product.visivel ? "success" : "default"} />{product.destaqueHome && <Chip size="small" label="Escolha da loja" color="secondary" />}{product.precoDesconto && <Chip size="small" label="Em promoção" color="warning" />}</Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .5, overflowWrap: "anywhere" }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}{product.precoDesconto ? <Box component="span" sx={{ ml: .8, textDecoration: "line-through", opacity: .72 }}>R$ {product.preco.toFixed(2).replace(".", ",")}</Box> : null} · estoque {product.quantidade}</Typography><Stack direction="row" spacing={.75} sx={{ alignItems: "center", mt: 1, flexWrap: "wrap" }}>{product.cores.map((color) => <ProductColorSwatch key={color} color={color} size={25} />)}</Stack></Box>
+              <Stack direction={{ xs: "row", sm: "column" }} sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, justifyContent: "flex-end", gap: .6 }}><Button size="small" onClick={() => toggleHomeHighlight(product.id)}>{product.destaqueHome ? "Remover da home" : "Destacar na home"}</Button><Button size="small" onClick={() => openEditProduct(product)}>Editar</Button><Button size="small" color={product.visivel ? "inherit" : "primary"} startIcon={product.visivel ? <VisibilityOffOutlined /> : <VisibilityOutlined />} onClick={() => toggleVisibility(product.id)}>{product.visivel ? "Ocultar" : "Exibir"}</Button></Stack>
             </Paper>)}
           </Stack>}
 
@@ -348,7 +399,7 @@ export default function SellerDashboard() {
             </Paper>) : <Alert severity="info" sx={{ borderRadius: 3, bgcolor: "action.hover", color: "text.primary", border: 1, borderColor: "divider", "& .MuiAlert-icon": { color: "info.main" }, "& .MuiAlert-message": { color: "text.primary" } }}>Os pedidos dos compradores aparecerão aqui.</Alert>}
           </Stack>}
 
-          {panel === "avaliacoes" && <Paper variant="outlined" sx={{ p: { xs: 2.4, sm: 3 }, borderRadius: 2.75 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Avaliações dos produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Comentários enviados pelos compradores.</Typography>{reviews.length ? <Stack divider={<Divider flexItem />}>{reviews.map((review, index) => <Box key={`${review.productId}-${index}`} sx={{ py: 1.8 }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{productNames.get(review.productId) ?? "Produto removido"}</Typography><Rating value={review.rating} readOnly size="small" /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7, overflowWrap: "anywhere" }}>{review.comment}</Typography><Typography variant="caption" color="text.secondary">{review.date ?? "Avaliação recebida"}</Typography></Box>)}</Stack> : <Alert severity="info">As avaliações recebidas aparecerão aqui.</Alert>}</Paper>}
+          {panel === "avaliacoes" && <Paper variant="outlined" sx={{ p: { xs: 2.4, sm: 3 }, borderRadius: 2.75 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Avaliações dos produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Comentários enviados pelos compradores.</Typography>{reviews.length ? <Stack divider={<Divider flexItem />}>{reviews.map((review, index) => <Box key={`${review.productId}-${index}`} sx={{ py: 1.8 }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{productNames.get(review.productId) ?? "Produto removido"}</Typography><Rating value={review.rating} readOnly size="small" /></Stack>{review.variante && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .4 }}>{review.variante}</Typography>}<Typography variant="body2" color="text.secondary" sx={{ mt: .7, overflowWrap: "anywhere" }}>{review.comment}</Typography><Typography variant="caption" color="text.secondary">{review.date ?? "Avaliação recebida"}</Typography></Box>)}</Stack> : <Alert severity="info">As avaliações recebidas aparecerão aqui.</Alert>}</Paper>}
 
           {panel === "encomendas" && <Stack spacing={2}><WhatsappConnectionCard /><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Solicitações personalizadas</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Acompanhe as ideias enviadas pelos compradores e responda com orçamento.</Typography>{requests.length ? <Stack spacing={1.2}>{requests.map((request) => <Paper key={request.id} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, bgcolor: "background.default" }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography sx={{ fontWeight: 800 }}>{request.nome}</Typography><Chip size="small" color="primary" label={request.status?.replaceAll("_", " ") ?? "aguardando orçamento"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{request.descricao}</Typography><Typography variant="caption" color="text.secondary">Medidas: {request.dimensoes || "não informadas"} · {request.data}</Typography></Paper>)}</Stack> : <Alert severity="info" sx={{ borderRadius: 3 }}>Quando um comprador solicitar uma peça personalizada, ela aparecerá aqui.</Alert>}</Paper></Stack>}
         </>}
@@ -370,6 +421,10 @@ export default function SellerDashboard() {
                 <TextField label="Preço promocional (opcional)" type="number" slotProps={{ htmlInput: { min: .01, step: .01 } }} value={precoDesconto} onChange={(event) => setPrecoDesconto(event.target.value)} fullWidth />
               </Stack>
               <TextField label="Quantidade em estoque" type="number" slotProps={{ htmlInput: { min: 0, step: 1 } }} required value={quantidade} onChange={(event) => setQuantidade(event.target.value)} fullWidth />
+              <Paper variant="outlined" sx={{ px: 1.5, py: .8, borderRadius: 2.5 }}>
+                <FormControlLabel control={<Checkbox checked={destaqueHome} onChange={(event) => setDestaqueHome(event.target.checked)} />} label={<Typography variant="body2" sx={{ fontWeight: 700 }}>Incluir nas escolhas da loja na home</Typography>} />
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", ml: 4.3 }}>O produto também pode aparecer entre promoções e mais vendidos conforme a seleção automática.</Typography>
+              </Paper>
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 750 }}>Cores disponíveis</Typography>
                 <Typography variant="caption" color="text.secondary">Selecione as cores que o cliente poderá escolher. Toque em uma cor selecionada para removê-la.</Typography>

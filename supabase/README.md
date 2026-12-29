@@ -8,6 +8,12 @@ The initial schema migration is `migrations/20261228000000_layerup_marketplace.s
 
 `migrations/20261228070000_imagens_multiplas_produtos.sql` adds an ordered image path list to each product and the public-read `imagens-produtos` Storage bucket. Product images are limited to eight files, 5 MB each, in JPG, PNG or WebP format. The first path in `produtos.imagens` is the cover; authorized store sellers can upload, update and remove these files. `migrations/20261228080000_privacidade_consentimento.sql` records versioned legal acceptances and exposes public reviews through a projection that omits the reviewer's account UUID.
 
+`migrations/20261229090000_avaliacoes_midias.sql` adds an anonymous-publication flag and image/video paths to reviews, exposes only those fields through the public review view, and creates a public-read Storage bucket with uploads and deletes scoped to the authenticated user's folder. Review attachments are limited to 25 MB each and JPG, PNG, WebP, MP4 or WebM.
+
+`migrations/20261229100000_vitrine_home.sql` adds seller-curated home highlights and a store-wide limit from 4 to 24 products. The public home list prioritizes manual selections, discounted products and best sellers (orders accepted, in production or completed), then fills any gaps with visible products.
+
+`migrations/20261229110000_avaliacao_variante.sql` stores the purchased color or model with a review, validates that it appears on one of the buyer's accepted, in-production or completed orders, and exposes that variation through the public review projection.
+
 The trusted roles are stored in `app_metadata.tipo_perfil`: `admin` for the seeded administrator and `vendedor` for accounts authorized by that Admin. Never set either role in the public signup form or in `user_metadata`. After a role change, the user should sign in again so the session token contains the updated claim.
 
 ## Aplicar a migração ao projeto remoto

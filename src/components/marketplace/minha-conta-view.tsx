@@ -63,8 +63,8 @@ function formatarTelefone(value: string) {
   return `(${ddd}) ${numero.slice(0, 5)}-${numero.slice(5)}`;
 }
 
-export default function MinhaContaView() {
-  const [section, setSection] = useState<Section>("dados");
+export default function MinhaContaView({ initialSection = "dados" }: { initialSection?: Section }) {
+  const [section, setSection] = useState<Section>(initialSection);
   const [orderFilter, setOrderFilter] = useState("todos");
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [authOpen, setAuthOpen] = useState(true);
@@ -307,9 +307,9 @@ export default function MinhaContaView() {
                 </Box>
               </Stack>
               <Divider sx={{ mb: 1.3 }} />
-              <Box component="nav" aria-label="Seções da conta" sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, width: "100%", minWidth: 0 }}>
+              <Box component="nav" aria-label="Seções da conta" sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: .75, width: "100%", minWidth: 0, overflowX: { xs: "auto", md: "visible" }, pb: { xs: .5, md: 0 }, scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
                 {sections.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2, px: 1.4, py: 1.35, minHeight: 50, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.35, "& .MuiButton-startIcon": { mr: 1.1 } }}>{label}</Button>
+                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: { xs: "auto", md: "100%" }, minWidth: { xs: 138, md: 0 }, flexShrink: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2, px: 1.35, py: 1.2, minHeight: 46, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "nowrap", lineHeight: 1.35, "& .MuiButton-startIcon": { mr: 1 } }}>{label}</Button>
                 ))}
               </Box>
             </Paper>

@@ -11,6 +11,7 @@ export type Product = {
   categoria: string;
   preco: number;
   precoDesconto?: number;
+  destaqueHome?: boolean;
   imagens?: string[];
   kind: "vaso" | "luminaria" | "organizador" | "suporte" | "chaveiro" | "action_figure" | "luminaria_personalizada" | "kit_natalino";
   tag?: string;

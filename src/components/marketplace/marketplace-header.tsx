@@ -9,6 +9,7 @@ import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import ManageAccountsOutlined from "@mui/icons-material/ManageAccountsOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
@@ -27,11 +28,13 @@ import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import OutlinedInput from "@mui/material/OutlinedInput";
 import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
+import { useToast } from "@/components/ui/toast-provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos, type Product } from "@/lib/products";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
@@ -66,6 +69,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   const router = useRouter();
   const { mode, toggleMode } = useThemeMode();
   const { itemCount } = useCart();
+  const { showToast } = useToast();
   const [categoryAnchor, setCategoryAnchor] = useState<HTMLElement | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Acessórios");
@@ -100,6 +104,18 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
     window.addEventListener("layerup:auth-required", requestAuthentication);
     return () => window.removeEventListener("layerup:auth-required", requestAuthentication);
   }, []);
+
+  useEffect(() => {
+    if (!userMenuAnchor) return;
+    const closeOnOutsidePointer = (event: globalThis.PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (userMenuAnchor.contains(target) || userMenuPaper.current?.contains(target)) return;
+      setUserMenuAnchor(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+  }, [userMenuAnchor]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -162,7 +178,11 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   const sairDaConta = async () => {
     setUserMenuAnchor(null);
     const supabase = getSupabaseBrowserClient();
-    if (supabase) await supabase.auth.signOut();
+    const { error } = await supabase?.auth.signOut() ?? { error: new Error("Não foi possível conectar ao Supabase.") };
+    if (error) showToast("error", `Não foi possível encerrar a sessão: ${error.message}`);
+    else showToast("success", "Você saiu da sua conta.");
+    router.replace("/");
+    router.refresh();
   };
 
   useEffect(() => {
@@ -232,30 +252,35 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
         </Button>
       </Box>
 
-      <Popover
+      <Popper
         open={Boolean(userMenuAnchor)}
         anchorEl={userMenuAnchor}
-        onClose={() => setUserMenuAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { ref: userMenuPaper, onPointerLeave: fecharMenuSePonteiroSaiu, sx: { mt: 0, width: 230, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden", boxShadow: "0 16px 42px rgba(37,25,58,.18)" } } }}
+        placement="bottom-end"
+        sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}
       >
-        <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
-          <Typography variant="body2" sx={{ fontWeight: 800 }}>{nomeUsuario}</Typography>
-          <Typography variant="caption" color="text.secondary">{isAdmin ? "Administrador" : isSeller ? "Vendedor" : "Minha conta LayerUp"}</Typography>
-        </Box>
-        <MenuList dense sx={{ p: .7 }}>
-          <MenuItem component={Link} href="/minha-conta" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
-            <ManageAccountsOutlined fontSize="small" /> Meu perfil
-          </MenuItem>
-          {(isSeller || isAdmin) && <MenuItem component={Link} href="/painel-vendedor" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
-            <StorefrontOutlined fontSize="small" /> Painel do vendedor
-          </MenuItem>}
-          <MenuItem onClick={() => void sairDaConta()} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1, color: "error.main" }}>
-            <LogoutRounded fontSize="small" /> Sair
-          </MenuItem>
-        </MenuList>
-      </Popover>
+        <ClickAwayListener onClickAway={() => setUserMenuAnchor(null)}>
+          <Paper ref={userMenuPaper} onPointerLeave={fecharMenuSePonteiroSaiu} sx={{ width: 230, mt: .5, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden", boxShadow: "0 16px 42px rgba(37,25,58,.18)" }}>
+            <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
+              <Typography variant="body2" sx={{ fontWeight: 800 }}>{nomeUsuario}</Typography>
+              <Typography variant="caption" color="text.secondary">{isAdmin ? "Administrador" : isSeller ? "Vendedor" : "Minha conta LayerUp"}</Typography>
+            </Box>
+            <MenuList dense sx={{ p: .7 }}>
+              <MenuItem component={Link} href="/minha-conta" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+                <ManageAccountsOutlined fontSize="small" /> Meu perfil
+              </MenuItem>
+              <MenuItem component={Link} href="/minhas-compras" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+                <Inventory2Outlined fontSize="small" /> Minhas compras
+              </MenuItem>
+              {(isSeller || isAdmin) && <MenuItem component={Link} href="/painel-vendedor" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+                <StorefrontOutlined fontSize="small" /> Painel do vendedor
+              </MenuItem>}
+              <MenuItem onClick={() => void sairDaConta()} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1, color: "error.main" }}>
+                <LogoutRounded fontSize="small" /> Sair
+              </MenuItem>
+            </MenuList>
+          </Paper>
+        </ClickAwayListener>
+      </Popper>
 
       <Box sx={{ display: { xs: "none", sm: "block" }, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", minHeight: { xs: 44, sm: 48 }, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, gap: 2 }}>
@@ -332,6 +357,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
             <Button component={Link} href="/busca?q=" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<SearchRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Todos os produtos</Button>
             <Button component={Link} href="/#catalogo" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Ofertas</Button>
             <Button component={Link} href="/#encomendas" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<AppsRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Peças personalizadas</Button>
+            {nomeUsuario && <Button component={Link} href="/minhas-compras" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<Inventory2Outlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Minhas compras</Button>}
             {isAdmin && <Button component={Link} href="/admin" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<ManageAccountsOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Administração</Button>}
             {(isSeller || isAdmin) && <Button component={Link} href="/painel-vendedor" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Painel do vendedor</Button>}
           </Stack>
