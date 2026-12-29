@@ -78,9 +78,10 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
    ```
 
-3. No Supabase, habilite os provedores de autenticação desejados. Para Google OAuth, configure também a URL de retorno da aplicação, por exemplo `http://localhost:3000/auth/callback`, na lista de URLs permitidas do Supabase e no provedor Google.
+3. No Supabase, habilite os provedores de autenticação desejados. Adicione `http://localhost:3000/auth/callback` em **Authentication → URL Configuration → Redirect URLs**. No Google Cloud, o URI de retorno autorizado é o callback do projeto Supabase (`https://SEU-PROJETO.supabase.co/auth/v1/callback`), não a rota da aplicação.
 
 4. Inicie o servidor:
 
@@ -134,12 +135,13 @@ O serviço Baileys é persistente: em produção, mantenha-o ativo e monte `WHAT
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://kcrmrmwavxjxuqshtwio.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
+   NEXT_PUBLIC_SITE_URL=https://SEU-DOMINIO.vercel.app
    ```
 
    Cadastre as variáveis para **Production** e **Preview** se quiser autenticação também nos deploys de teste. Cadastre `SUPABASE_SERVICE_ROLE_KEY` como segredo de servidor para o seeder do Admin e para a tela `/admin` conceder/remover acesso de vendedor; ela nunca deve ter prefixo `NEXT_PUBLIC_`. `LAYERUP_ADMIN_EMAIL` só é necessária ao executar `npm run seed:admin`.
 
-3. Faça o primeiro deploy e copie o domínio atribuído pela Vercel, por exemplo `https://layerup-....vercel.app`.
-4. No Supabase, em **Authentication → URL Configuration**, defina esse domínio como **Site URL** e adicione `https://SEU-DOMINIO.vercel.app/auth/callback` em **Redirect URLs**. Mantenha `http://localhost:3000/auth/callback` para desenvolvimento local. Se adicionar domínio próprio na Vercel, cadastre também a URL de callback desse domínio.
+3. Faça o primeiro deploy e copie o domínio atribuído pela Vercel, por exemplo `https://layerup-....vercel.app`. Defina `NEXT_PUBLIC_SITE_URL` com esse domínio em **Settings → Environment Variables** e faça novo deploy.
+4. No Supabase, em **Authentication → URL Configuration**, defina o mesmo domínio como **Site URL** e adicione `https://SEU-DOMINIO.vercel.app/auth/callback` em **Redirect URLs**. Mantenha `http://localhost:3000/auth/callback` para desenvolvimento local. Se adicionar domínio próprio na Vercel, atualize `NEXT_PUBLIC_SITE_URL`, o **Site URL** do Supabase e a lista de redirects.
 5. Para Google OAuth, mantenha no Google Cloud o callback do próprio Supabase, no formato `https://kcrmrmwavxjxuqshtwio.supabase.co/auth/v1/callback`, como **Authorized redirect URI**. A URL `/auth/callback` da Vercel vai na lista de redirects do Supabase; ela não substitui o callback do provedor Google.
 6. Faça novo deploy depois de alterar variáveis de ambiente. Aplique as migrações pendentes no Supabase e configure o Admin/vendedor antes de operar a loja.
 

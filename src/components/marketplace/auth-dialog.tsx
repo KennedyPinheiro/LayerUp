@@ -31,6 +31,16 @@ const REMEMBERED_EMAIL_KEY = "layerup-ultimo-email-login";
 const TERMOS_VERSION = "2026-12-29";
 const PRIVACIDADE_VERSION = "2026-12-29";
 
+function getSiteOrigin() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!configuredUrl) return window.location.origin;
+  try {
+    return new URL(configuredUrl).origin;
+  } catch {
+    return window.location.origin;
+  }
+}
+
 export default function AuthDialog({ open, onClose, onAuthenticated, description }: AuthDialogProps) {
   const router = useRouter();
   const { mode } = useThemeMode();
@@ -86,7 +96,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
     setCarregando(true);
     const next = `${window.location.pathname}${window.location.search}`;
-    const redirectTo = new URL("/auth/callback", window.location.origin);
+    const redirectTo = new URL("/auth/callback", getSiteOrigin());
     redirectTo.searchParams.set("next", next);
     if (modo === "cadastro") redirectTo.searchParams.set("aceite", `${TERMOS_VERSION}:${PRIVACIDADE_VERSION}`);
     const { error: authError } = await supabase.auth.signInWithOAuth({
@@ -140,7 +150,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
               layerup_aceite_privacidade: PRIVACIDADE_VERSION,
               layerup_aceite_origem: "cadastro_email",
             },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+            emailRedirectTo: `${getSiteOrigin()}/auth/callback?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
           },
         });
 
