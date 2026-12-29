@@ -43,7 +43,7 @@ export default function ProductDetailRoute({ id, initialProduct }: { id: number;
           setProduct(row ? mapearProdutoBanco(row as ProdutoBanco) : undefined);
         }
         setLoading(false);
-      }).catch(() => { if (active) setLoading(false); });
+      }, () => { if (active) setLoading(false); });
     } else {
       setLoading(false);
     }
@@ -51,5 +51,5 @@ export default function ProductDetailRoute({ id, initialProduct }: { id: number;
   }, [id, showToast]);
 
   if (product) return <ProductDetailView produto={product} />;
-  return <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default", p: 3 }}><Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>{loading ? <CircularProgress size={24} /> : <><Typography variant="h5" fontWeight={800}>Produto indisponível</Typography><Typography color="text.secondary">Este produto não está visível na loja.</Typography><Button component={Link} href="/" startIcon={<ArrowBackRounded />}>Voltar à loja</Button></>}</Stack></Box>;
+  return <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default", p: 3 }}><Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>{loading ? <CircularProgress size={24} /> : <><Typography variant="h5" sx={{ fontWeight: 800 }}>Produto indisponível</Typography><Typography color="text.secondary">Este produto não está visível na loja.</Typography><Button component={Link} href="/" startIcon={<ArrowBackRounded />}>Voltar à loja</Button></>}</Stack></Box>;
 }

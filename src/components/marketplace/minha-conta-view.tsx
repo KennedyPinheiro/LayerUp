@@ -326,7 +326,7 @@ export default function MinhaContaView() {
               <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.5, mb: 1.2 }}>
                 <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" fontWeight={800} noWrap>{displayName}</Typography>
+                  <Typography variant="body2" noWrap sx={{ fontWeight: 800 }}>{displayName}</Typography>
                   <Typography variant="caption" color="text.secondary" noWrap>{user.email}</Typography>
                 </Box>
               </Stack>
@@ -346,7 +346,7 @@ export default function MinhaContaView() {
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: 2, border: 1, borderColor: "divider", borderRadius: 3, maxWidth: 780 }}>
                   <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ width: 72, height: 72, bgcolor: "secondary.main", color: "primary.main", fontSize: 28, fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle2" fontWeight={800}>Foto de perfil</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Foto de perfil</Typography>
                     <Typography variant="caption" color="text.secondary">JPG, PNG ou WebP · até 2 MB</Typography>
                     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }}>
                       <Button component="label" variant="outlined" size="small" disabled={savingPhoto} startIcon={<PhotoCameraOutlined />} sx={{ borderRadius: 2 }}>
@@ -387,7 +387,7 @@ export default function MinhaContaView() {
                 {userOrders.length ? <Stack spacing={1.5}>
                   {userOrders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.6, sm: 2.2 }, borderRadius: 3 }}>
                     <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.2, mb: 1.5 }}>
-                      <Box><Typography variant="subtitle2" fontWeight={800}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial · {paymentLabels[order.pagamento ?? ""] ?? "forma a combinar"}</Typography></Box>
+                      <Box><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial · {paymentLabels[order.pagamento ?? ""] ?? "forma a combinar"}</Typography></Box>
                       <Chip size="small" color={order.status === "concluido" ? "success" : "primary"} label={order.status.replaceAll("_", " ")} sx={{ alignSelf: { xs: "flex-start", sm: "center" }, textTransform: "capitalize", fontWeight: 700 }} />
                     </Stack>
                     <Stack spacing={.8} divider={<Divider flexItem />}>
@@ -395,14 +395,14 @@ export default function MinhaContaView() {
                         const product = catalogo.find((candidate) => candidate.id === item.productId);
                         const name = item.nomeProduto ?? product?.nome;
                         const unitPrice = item.precoUnitario ?? (product ? product.precoDesconto ?? product.preco : undefined);
-                        return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" fontWeight={700}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
+                        return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
                       })}
                     </Stack>
-                    <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}><Typography variant="body2" color="text.secondary">Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" fontWeight={850}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
+                    <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}><Typography variant="body2" color="text.secondary">Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" sx={{ fontWeight: 850 }}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
                   </Paper>)}
                 </Stack> : <Box sx={{ py: { xs: 5, sm: 8 }, px: 2, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}>
                   <Inventory2Outlined sx={{ fontSize: 42, color: "primary.main", mb: 1 }} />
-                  <Typography variant="h6" fontWeight={800}>Suas compras aparecerão aqui</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 800 }}>Suas compras aparecerão aqui</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: .6, mb: 2 }}>Quando você fizer um pedido, poderá acompanhar cada etapa por esta tela.</Typography>
                   <Button component={Link} href="/#catalogo" endIcon={<ArrowForwardRounded />} sx={{ borderRadius: 2.5 }}>Explorar produtos</Button>
                 </Box>}
@@ -413,10 +413,10 @@ export default function MinhaContaView() {
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>{favoritesProducts.length} {favoritesProducts.length === 1 ? "produto salvo" : "produtos salvos"} para ver depois.</Typography>
                 {favoritesProducts.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
                   {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1.2 / 1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" fontWeight={750} sx={{ px: .4, pt: 1, minHeight: 42 }}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" fontWeight={800} sx={{ px: .4, pb: .5 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
+                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1.2 / 1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" sx={{ px: .4, pt: 1, minHeight: 42 , fontWeight: 750}}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" sx={{ px: .4, pb: .5 , fontWeight: 800}}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
                     <Button fullWidth size="small" color="inherit" onClick={() => removeFavorite(product.id)} sx={{ borderTop: 1, borderColor: "divider", borderRadius: 0 }}>Remover</Button>
                   </Paper>)}
-                </Box> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><FavoriteBorderRounded sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" fontWeight={800}>Sua lista está vazia</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 1.5 }}>Toque no coração de um produto para guardá-lo aqui.</Typography><Button component={Link} href="/#catalogo">Ver produtos</Button></Box>}
+                </Box> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><FavoriteBorderRounded sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Sua lista está vazia</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 1.5 }}>Toque no coração de um produto para guardá-lo aqui.</Typography><Button component={Link} href="/#catalogo">Ver produtos</Button></Box>}
               </Box>}
 
               {section === "avaliacoes" && <Box>
@@ -428,16 +428,16 @@ export default function MinhaContaView() {
                     if (!product) return null;
                     return <Stack key={`${review.productId}-${index}`} direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ py: 2, alignItems: { sm: "flex-start" } }}>
                       <Box sx={{ width: { xs: "100%", sm: 110 }, flexShrink: 0 }}><ProductArt kind={product.kind} variant="mini" /></Box>
-                      <Box sx={{ flex: 1 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" fontWeight={800}>{product.nome}</Typography><Typography variant="caption" color="text.secondary">{review.date}</Typography></Stack><Rating value={review.rating} readOnly size="small" sx={{ my: .7 }} /><Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>{review.comment}</Typography></Box>
+                      <Box sx={{ flex: 1 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary">{review.date}</Typography></Stack><Rating value={review.rating} readOnly size="small" sx={{ my: .7 }} /><Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>{review.comment}</Typography></Box>
                     </Stack>;
                   })}
-                </Stack> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><RateReviewOutlined sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" fontWeight={800}>Você ainda não avaliou produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Suas avaliações ficam reunidas nesta área.</Typography></Box>}
+                </Stack> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><RateReviewOutlined sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Você ainda não avaliou produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Suas avaliações ficam reunidas nesta área.</Typography></Box>}
               </Box>}
             </Paper>
           </Box>
         ) : <Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center", maxWidth: 650, mx: "auto", my: { xs: 5, sm: 9 } }}>
           <Avatar sx={{ width: 58, height: 58, mx: "auto", mb: 1.5, bgcolor: "secondary.main", color: "primary.main" }}><AccountCircleOutlined /></Avatar>
-          <Typography variant="h5" fontWeight={820}>Entre na sua conta LayerUp</Typography>
+          <Typography variant="h5" sx={{ fontWeight: 820 }}>Entre na sua conta LayerUp</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: .8, mb: 2.5 }}>Acesse seus dados, compras, favoritos e avaliações em um só lugar.</Typography>
           <Button variant="contained" onClick={() => setAuthOpen(true)} sx={{ borderRadius: 2.5, minHeight: 44, px: 3 }}>Entrar ou criar conta</Button>
         </Paper>}

@@ -109,7 +109,7 @@ export default function ProductReviews({ produto }: { produto: Product }) {
           <Box key={`${avaliacao.nome}-${avaliacao.data}-${index}`} sx={{ py: 2 }}>
             <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
               <Box>
-                <Typography variant="body2" fontWeight={750}>{avaliacao.nome}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 750 }}>{avaliacao.nome}</Typography>
                 <Typography variant="caption" color="text.secondary">{avaliacao.data}</Typography>
               </Box>
               <Rating value={avaliacao.avaliacao} readOnly size="small" />

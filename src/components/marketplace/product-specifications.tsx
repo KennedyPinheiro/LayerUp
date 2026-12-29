@@ -27,8 +27,8 @@ export default function ProductSpecifications({ produto }: { produto: Product })
           <Stack key={item.rotulo} direction="row" spacing={1.2} sx={{ p: 1.4, borderRadius: 3, bgcolor: "action.hover", minWidth: 0, alignItems: "center" }}>
             <Box sx={{ display: "grid", placeItems: "center", flexShrink: 0 }}>{item.icon}</Box>
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="caption" color="text.secondary" display="block">{item.rotulo}</Typography>
-              <Typography variant="body2" fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{item.valor}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{item.rotulo}</Typography>
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere" , fontWeight: 700}}>{item.valor}</Typography>
             </Box>
           </Stack>
         ))}

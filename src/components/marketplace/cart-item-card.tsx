@@ -39,7 +39,7 @@ export default function CartItemCard({ produto, quantidade, cor, selecionado, on
           <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.3, overflowWrap: "anywhere" }}>{produto.nome}</Typography>
           {cor && <Stack direction="row" spacing={.65} sx={{ alignItems: "center", mt: .45 }}><ProductColorSwatch color={cor} size={17} /><Typography variant="caption" color="text.secondary">Cor: {cor}</Typography></Stack>}
           <Stack direction="row" spacing={.8} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: .6 }}>
-            <Typography variant="body2" fontWeight={750}>{moeda(preco)} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>/ unidade</Box></Typography>
+            <Typography variant="body2" sx={{ fontWeight: 750 }}>{moeda(preco)} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>/ unidade</Box></Typography>
             {produto.precoDesconto && <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>{moeda(produto.preco)}</Typography>}
           </Stack>
         </Box>

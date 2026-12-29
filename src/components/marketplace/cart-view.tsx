@@ -166,7 +166,7 @@ export default function CartView() {
                 <Paper variant="outlined" sx={{ px: { xs: 1.2, sm: 2 }, py: 1, borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
                   <Stack direction="row" sx={{ alignItems: "center", minWidth: 0 }}>
                     <Checkbox checked={allSelected} indeterminate={someSelected} onChange={(event) => setSelectedKeys(event.target.checked ? new Set(linhas.map((item) => item.key)) : new Set())} slotProps={{ input: { "aria-label": "Selecionar todos os produtos" } }} />
-                    <Typography variant="body2" fontWeight={700}>{selectedLines.length} de {linhas.length} produtos selecionados</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedLines.length} de {linhas.length} produtos selecionados</Typography>
                   </Stack>
                   <Button size="small" color="inherit" disabled={!selectedLines.length} onClick={() => askToRemove(selectedLines)} sx={{ borderRadius: 2.5, color: "text.secondary" }}>Remover selecionados</Button>
                 </Paper>
@@ -178,13 +178,13 @@ export default function CartView() {
               <Paper variant="outlined" sx={{ p: { xs: 2.2, sm: 2.6 }, borderRadius: 4, position: { lg: "sticky" }, top: { lg: 150 } }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-.03em" }}>Resumo da seleção</Typography>
                 <Stack spacing={1.35} sx={{ mt: 2 }}>
-                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Produtos selecionados</Typography><Typography variant="body2" fontWeight={650}>{selectedLines.reduce((sum, item) => sum + item.quantity, 0)}</Typography></Stack>
-                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Subtotal</Typography><Typography variant="body2" fontWeight={650}>{moeda(subtotal + itemSavings)}</Typography></Stack>
-                  {itemSavings > 0 && <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="success.main">Descontos</Typography><Typography variant="body2" color="success.main" fontWeight={700}>−{moeda(itemSavings)}</Typography></Stack>}
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Produtos selecionados</Typography><Typography variant="body2" sx={{ fontWeight: 650 }}>{selectedLines.reduce((sum, item) => sum + item.quantity, 0)}</Typography></Stack>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Subtotal</Typography><Typography variant="body2" sx={{ fontWeight: 650 }}>{moeda(subtotal + itemSavings)}</Typography></Stack>
+                  {itemSavings > 0 && <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="success.main">Descontos</Typography><Typography variant="body2" color="success.main" sx={{ fontWeight: 700 }}>−{moeda(itemSavings)}</Typography></Stack>}
                   <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Retirada ou entrega</Typography><Typography variant="body2" color="text.secondary">A combinar</Typography></Stack>
                 </Stack>
                 <Box sx={{ borderTop: 1, borderColor: "divider", my: 2.2 }} />
-                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}><Typography variant="subtitle1" fontWeight={750}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.04em" }}>{moeda(subtotal)}</Typography></Stack>
+                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}><Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.04em" }}>{moeda(subtotal)}</Typography></Stack>
                 <Button fullWidth variant="contained" size="large" endIcon={<ArrowForwardRounded />} disabled={!selectedLines.length} onClick={() => setCheckoutOpen(true)} sx={{ mt: 2.3, borderRadius: 3, minHeight: 48 }}>Revisar compra</Button>
                 <Stack direction="row" spacing={1} sx={{ mt: 1.6, alignItems: "flex-start", p: 1.4, borderRadius: 2.5, bgcolor: "action.hover" }}><LocalShippingOutlined sx={{ fontSize: 18, color: "primary.main", mt: .1 }} /><Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>O pagamento é presencial na retirada ou entrega. Você pode informar ao vendedor como pretende pagar.</Typography></Stack>
               </Paper>
@@ -201,12 +201,12 @@ export default function CartView() {
           <Stack spacing={1} sx={{ mb: 2 }}>
             {selectedLines.map((item) => <Paper key={item.key} variant="outlined" sx={{ p: 1.5, borderRadius: 2.5 }}>
               <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1.5, alignItems: "flex-start" }}>
-                <Box sx={{ minWidth: 0 }}><Typography variant="body2" fontWeight={750}>{item.produto.nome}</Typography>{item.color && <Typography variant="caption" color="text.secondary">Cor: {item.color} · </Typography>}<Typography variant="caption" color="text.secondary">{item.quantity} × {moeda(item.preco)}</Typography></Box>
-                <Typography variant="body2" fontWeight={800} sx={{ flexShrink: 0 }}>{moeda(item.preco * item.quantity)}</Typography>
+                <Box sx={{ minWidth: 0 }}><Typography variant="body2" sx={{ fontWeight: 750 }}>{item.produto.nome}</Typography>{item.color && <Typography variant="caption" color="text.secondary">Cor: {item.color} · </Typography>}<Typography variant="caption" color="text.secondary">{item.quantity} × {moeda(item.preco)}</Typography></Box>
+                <Typography variant="body2" sx={{ flexShrink: 0 , fontWeight: 800}}>{moeda(item.preco * item.quantity)}</Typography>
               </Stack>
             </Paper>)}
           </Stack>
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", borderTop: 1, borderColor: "divider", pt: 1.5, mb: 2 }}><Typography variant="subtitle1" fontWeight={750}>Total</Typography><Typography variant="h5" fontWeight={850}>{moeda(subtotal)}</Typography></Stack>
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", borderTop: 1, borderColor: "divider", pt: 1.5, mb: 2 }}><Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 850 }}>{moeda(subtotal)}</Typography></Stack>
           <Stack spacing={1.5}>
             <TextField select fullWidth label="Retirada ou entrega" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}>
               <MenuItem value="combinar">Quero combinar com a loja</MenuItem><MenuItem value="retirada">Retirada presencial</MenuItem><MenuItem value="entrega">Entrega a combinar</MenuItem>

@@ -136,12 +136,12 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             <Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.6rem", xl: "3.15rem" }, lineHeight: 1.08, fontWeight: 820, letterSpacing: "-.055em", mt: 1 }}>{produto.nome}</Typography>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 1.8 }}>
               <Rating value={produto.avaliacao} precision={0.1} readOnly size="small" />
-              <Typography variant="body2" fontWeight={750}>{produto.avaliacao.toFixed(1)}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 750 }}>{produto.avaliacao.toFixed(1)}</Typography>
               <Typography component="a" href="#avaliacoes" variant="body2" color="text.secondary" sx={{ textDecorationColor: "divider" }}>({produto.quantidadeAvaliacoes} avaliações)</Typography>
             </Stack>
             <Typography color="text.secondary" sx={{ mt: 2.3, lineHeight: 1.75, maxWidth: 670 }}>{produto.descricao}</Typography>
 
-            {coresDisponiveis.length > 0 && <Box sx={{ mt: 2.2 }}><Typography variant="body2" fontWeight={750} sx={{ mb: .9 }}>Cor: <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>{corSelecionada || "selecione uma opção"}</Box></Typography><Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>{coresDisponiveis.map((cor) => <Stack key={cor} spacing={.35} sx={{ minWidth: 44, alignItems: "center" }}><ProductColorSwatch color={cor} selected={corSelecionada === cor} onClick={() => setCorSelecionada(cor)} size={40} /><Typography variant="caption" color="text.secondary" sx={{ maxWidth: 76, fontSize: ".68rem", lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{cor}</Typography></Stack>)}</Stack></Box>}
+            {coresDisponiveis.length > 0 && <Box sx={{ mt: 2.2 }}><Typography variant="body2" sx={{ mb: .9 , fontWeight: 750}}>Cor: <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>{corSelecionada || "selecione uma opção"}</Box></Typography><Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>{coresDisponiveis.map((cor) => <Stack key={cor} spacing={.35} sx={{ minWidth: 44, alignItems: "center" }}><ProductColorSwatch color={cor} selected={corSelecionada === cor} onClick={() => setCorSelecionada(cor)} size={40} /><Typography variant="caption" color="text.secondary" sx={{ maxWidth: 76, fontSize: ".68rem", lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{cor}</Typography></Stack>)}</Stack></Box>}
 
             <Stack direction="row" spacing={1.2} useFlexGap sx={{ alignItems: "baseline", flexWrap: "wrap", mt: 3 }}>
               <Typography variant="h3" sx={{ fontSize: { xs: "2rem", sm: "2.4rem" }, fontWeight: 820, letterSpacing: "-.05em" }}>{moeda(precoAtual)}</Typography>
@@ -156,7 +156,7 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ mt: 3.2 }}>
               <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", height: 48, px: .5, border: 1, borderColor: "divider", borderRadius: 3, width: { xs: "100%", sm: 136 } }}>
                 <IconButton size="small" aria-label="Diminuir quantidade" disabled={quantidade <= 1} onClick={() => setQuantidade((atual) => Math.max(1, atual - 1))}><RemoveRounded fontSize="small" /></IconButton>
-                <Typography fontWeight={750}>{quantidade}</Typography>
+                <Typography sx={{ fontWeight: 750 }}>{quantidade}</Typography>
                 <IconButton size="small" aria-label="Aumentar quantidade" disabled={typeof estoque === "number" && quantidade >= estoque} onClick={() => setQuantidade((atual) => atual + 1)}><AddRounded fontSize="small" /></IconButton>
               </Stack>
               <Button fullWidth variant="contained" size="large" startIcon={checkingAuth ? <CircularProgress size={18} color="inherit" /> : <ShoppingBagOutlined />} disabled={checkingAuth || (typeof estoque === "number" && estoque <= 0)} onClick={handleAddToCart} sx={{ borderRadius: 3, minHeight: 48 }}>
@@ -177,11 +177,11 @@ export default function ProductDetailView({ produto }: { produto: Product }) {
         <DialogTitle sx={{ fontWeight: 800 }}>Confirmar produto no carrinho</DialogTitle>
         <DialogContent>
           <Stack spacing={1.1} sx={{ pt: .5 }}>
-            <Typography fontWeight={750}>{produto.nome}</Typography>
+            <Typography sx={{ fontWeight: 750 }}>{produto.nome}</Typography>
             {corSelecionada && <Typography variant="body2" color="text.secondary">Cor: {corSelecionada}</Typography>}
-            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Quantidade</Typography><Typography variant="body2" fontWeight={700}>{quantidade}</Typography></Stack>
-            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Preço unitário</Typography><Typography variant="body2" fontWeight={700}>{moeda(precoAtual)}</Typography></Stack>
-            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, pt: 1, borderTop: 1, borderColor: "divider" }}><Typography fontWeight={750}>Subtotal</Typography><Typography fontWeight={800}>{moeda(precoAtual * quantidade)}</Typography></Stack>
+            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Quantidade</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>{quantidade}</Typography></Stack>
+            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Preço unitário</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>{moeda(precoAtual)}</Typography></Stack>
+            <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, pt: 1, borderTop: 1, borderColor: "divider" }}><Typography sx={{ fontWeight: 750 }}>Subtotal</Typography><Typography sx={{ fontWeight: 800 }}>{moeda(precoAtual * quantidade)}</Typography></Stack>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>

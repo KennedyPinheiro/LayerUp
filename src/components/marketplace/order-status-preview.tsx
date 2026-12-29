@@ -19,7 +19,7 @@ export default function OrderStatusPreview() {
   return (
     <Paper className="layerup-enter" variant="outlined" sx={{ mt: 2, p: { xs: 2, sm: 2.7 }, borderRadius: 4 }}>
       <Box sx={{ mb: 2.2 }}>
-        <Typography variant="subtitle1" fontWeight={750}>Da ideia à entrega</Typography>
+        <Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Da ideia à entrega</Typography>
         <Typography variant="caption" color="text.secondary">Etapas de uma encomenda personalizada</Typography>
       </Box>
       <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "stretch", md: "center" }, gap: { xs: .4, md: 1.1 } }}>

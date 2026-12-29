@@ -136,8 +136,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
         <Button component={Link} href={nomeUsuario ? "/minha-conta" : "#entrar"} color="inherit" onClick={(event) => { if (!nomeUsuario) { event.preventDefault(); setAuthOpen(true); } }} sx={{ gridColumn: 4, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
           <Avatar src={fotoUsuario || undefined} alt={nomeUsuario ? `Foto de ${nomeUsuario}` : "Conta LayerUp"} sx={{ width: 34, height: 34, bgcolor: "secondary.main", color: "primary.main", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
           <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
-            <Typography variant="caption" color="text.secondary" display="block">Olá, {nomeUsuario ?? "visitante"}</Typography>
-            <Typography variant="body2" fontWeight={750}>{nomeUsuario ? "Minha conta" : "Entre ou cadastre-se"}</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Olá, {nomeUsuario ?? "visitante"}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 750 }}>{nomeUsuario ? "Minha conta" : "Entre ou cadastre-se"}</Typography>
           </Box>
         </Button>
       </Box>
@@ -167,7 +167,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
         slotProps={{ paper: { sx: { mt: 1, width: { xs: "calc(100vw - 24px)", sm: 620 }, maxWidth: "calc(100vw - 24px)", overflow: "hidden", borderRadius: 3, border: 1, borderColor: "divider", boxShadow: "0 18px 50px rgba(37,25,58,.18)" } } }}
       >
         <Box sx={{ px: 2.2, py: 1.8, borderBottom: 1, borderColor: "divider" }}>
-          <Typography variant="subtitle1" fontWeight={800}>Explore por categoria</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Explore por categoria</Typography>
           <Typography variant="caption" color="text.secondary">Encontre uma peça para sua casa ou rotina</Typography>
         </Box>
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(130px, .85fr) minmax(0, 1fr)", sm: "210px minmax(0, 1fr)" }, minHeight: { xs: 250, sm: 290 } }}>
@@ -180,7 +180,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
             ))}
           </MenuList>
           <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
-            <Typography variant="subtitle2" fontWeight={800} sx={{ mb: 1.2 }}>{selectedCategory}</Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1.2 , fontWeight: 800}}>{selectedCategory}</Typography>
             <Stack spacing={.4}>
               {categoriasMenu[selectedCategory].map((subcategory) => (
                 <Button key={subcategory} component={Link} href={subcategory === "Encomendas personalizadas" ? "/#encomendas" : "/#catalogo"} onClick={closeCategoryMenu} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", textAlign: "left", px: 1.2, minHeight: 40, borderRadius: 2, fontSize: { xs: ".76rem", sm: ".86rem" }, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}>
