@@ -13,7 +13,6 @@ import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import PhotoCameraOutlined from "@mui/icons-material/PhotoCameraOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
-import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -290,17 +289,16 @@ export default function MinhaContaView() {
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
       <MarketplaceHeader busca="" onBuscaChange={() => undefined} />
       <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, py: { xs: 2.5, sm: 4 } }}>
-        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, mb: { xs: 2.5, sm: 4 } }}>
-          <Box>
-            <Typography variant="h1" sx={{ fontSize: { xs: "1.8rem", sm: "2.5rem" }, fontWeight: 850, letterSpacing: "-.055em" }}>Minha conta</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: .6 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography>
-          </Box>
-          {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>{["vendedor", "admin"].includes(String(user.app_metadata?.tipo_perfil)) && <Button component={Link} href="/painel-vendedor" color="primary" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5, flexShrink: 0 }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2.5, flexShrink: 0, borderColor: "divider", color: "text.secondary", "&:hover": { color: "error.main", borderColor: "error.main", bgcolor: "action.hover" } }}>Sair</Button></Stack>}
-        </Stack>
+        <Paper elevation={0} sx={{ position: "relative", overflow: "hidden", mb: { xs: 2.5, sm: 4 }, p: { xs: 2.5, sm: 3.5, lg: 4.5 }, borderRadius: { xs: 3, sm: 3.5, lg: 4 }, border: 1, borderColor: "divider", color: "#fff", bgcolor: "#302443" }}>
+          <Stack direction={{ xs: "column", sm: "row" }} sx={{ position: "relative", zIndex: 1, alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "space-between", gap: 2 }}>
+            <Box><Typography variant="overline" sx={{ color: "#d7c7ff", fontWeight: 800, letterSpacing: ".12em" }}>SUA ÁREA LAYERUP</Typography><Typography variant="h1" sx={{ color: "#fff", fontSize: { xs: "2rem", sm: "2.5rem" }, fontWeight: 850, lineHeight: 1.08, letterSpacing: "-.055em" }}>Minha conta</Typography><Typography variant="body2" sx={{ color: "rgba(255,255,255,.74)", mt: .7 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography></Box>
+            {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>{["vendedor", "admin"].includes(String(user.app_metadata?.tipo_perfil)) && <Button component={Link} href="/painel-vendedor" variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} sx={{ minHeight: 42, color: (theme) => theme.palette.mode === "light" ? "#281d3c" : "#fff", fontWeight: 750, flexShrink: 0, "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2, minHeight: 42, flexShrink: 0, borderColor: "rgba(255,255,255,.35)", color: "#fff", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Sair</Button></Stack>}
+          </Stack>
+        </Paper>
 
         {user ? (
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "250px minmax(0, 1fr)" }, gap: { xs: 2, sm: 3 }, alignItems: "start" }}>
-            <Paper variant="outlined" sx={{ p: { xs: 1.7, sm: 2 }, borderRadius: 4, position: { md: "sticky" }, top: { md: 104 } }}>
+            <Paper variant="outlined" sx={{ p: { xs: 1.7, sm: 2 }, borderRadius: 2.75, position: { md: "sticky" }, top: { md: 104 }, boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
               <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.5, mb: 1.2 }}>
                 <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                 <Box sx={{ minWidth: 0 }}>
@@ -311,17 +309,17 @@ export default function MinhaContaView() {
               <Divider sx={{ mb: 1.3 }} />
               <Box component="nav" aria-label="Seções da conta" sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, width: "100%", minWidth: 0 }}>
                 {sections.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2.5, px: 1.6, py: 1.7, minHeight: 56, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.25, "& .MuiButton-startIcon": { mr: 1.2 } }}>{label}</Button>
+                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: "100%", minWidth: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2, px: 1.4, py: 1.35, minHeight: 50, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "normal", lineHeight: 1.35, "& .MuiButton-startIcon": { mr: 1.1 } }}>{label}</Button>
                 ))}
               </Box>
             </Paper>
 
-            <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3, lg: 4 }, borderRadius: 4, minHeight: 430 }}>
+            <Paper variant="outlined" sx={{ p: { xs: 2.4, sm: 3, lg: 4 }, borderRadius: 2.75, minHeight: 430, boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
               {section === "dados" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 3, lg: 4 }, alignItems: "start" }}>
                 <Box component="form" onSubmit={saveProfile}>
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Dados da conta</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>Mantenha suas informações atualizadas para facilitar o contato sobre pedidos e entregas.</Typography>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: 2, border: 1, borderColor: "divider", borderRadius: 3, maxWidth: 780 }}>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: { xs: 1.8, sm: 2 }, border: 1, borderColor: "divider", borderRadius: 2.5, maxWidth: 780 }}>
                   <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ width: 72, height: 72, bgcolor: "secondary.main", color: "primary.main", fontSize: 28, fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Foto de perfil</Typography>
@@ -363,7 +361,7 @@ export default function MinhaContaView() {
                   {[{ id: "todos", label: "Todos" }, { id: "aguardando", label: "Aguardando" }, { id: "em_producao", label: "Em produção" }, { id: "concluido", label: "Concluídos" }].map(({ id, label }) => <Chip key={id} label={label} onClick={() => setOrderFilter(id)} variant={orderFilter === id ? "filled" : "outlined"} color={orderFilter === id ? "primary" : "default"} sx={{ justifyContent: "center", fontWeight: 700, cursor: "pointer" }} />)}
                 </Box>
                 {userOrders.length ? <Stack spacing={1.5}>
-                  {userOrders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.6, sm: 2.2 }, borderRadius: 3 }}>
+                  {userOrders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.8, sm: 2.2 }, borderRadius: 2.75, overflow: "hidden" }}>
                     <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.2, mb: 1.5 }}>
                       <Box><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial · {paymentLabels[order.pagamento ?? ""] ?? "forma a combinar"}</Typography></Box>
                       <Chip size="small" color={order.status === "concluido" ? "success" : "primary"} label={order.status.replaceAll("_", " ")} sx={{ alignSelf: { xs: "flex-start", sm: "center" }, textTransform: "capitalize", fontWeight: 700 }} />
@@ -378,7 +376,7 @@ export default function MinhaContaView() {
                     </Stack>
                     <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}><Typography variant="body2" color="text.secondary">Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" sx={{ fontWeight: 850 }}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
                   </Paper>)}
-                </Stack> : <Box sx={{ py: { xs: 5, sm: 8 }, px: 2, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}>
+                </Stack> : <Box sx={{ py: { xs: 5, sm: 8 }, px: { xs: 1.5, sm: 2 }, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 2.75 }}>
                   <Inventory2Outlined sx={{ fontSize: 42, color: "primary.main", mb: 1 }} />
                   <Typography variant="h6" sx={{ fontWeight: 800 }}>Suas compras aparecerão aqui</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: .6, mb: 2 }}>Quando você fizer um pedido, poderá acompanhar cada etapa por esta tela.</Typography>
@@ -390,11 +388,11 @@ export default function MinhaContaView() {
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Favoritos</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>{favoritesProducts.length} {favoritesProducts.length === 1 ? "produto salvo" : "produtos salvos"} para ver depois.</Typography>
                 {favoritesProducts.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
-                  {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1.2 / 1", objectFit: "cover", borderRadius: 2.5 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" sx={{ px: .4, pt: 1, minHeight: 42 , fontWeight: 750}}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" sx={{ px: .4, pb: .5 , fontWeight: 800}}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
+                  {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: 2.75 }}>
+                    <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 2 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" sx={{ px: .4, pt: 1, minHeight: 42, overflowWrap: "anywhere", fontWeight: 750 }}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" sx={{ px: .4, pb: .5, fontWeight: 800 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
                     <Button fullWidth size="small" color="inherit" onClick={() => removeFavorite(product.id)} sx={{ borderTop: 1, borderColor: "divider", borderRadius: 0 }}>Remover</Button>
                   </Paper>)}
-                </Box> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><FavoriteBorderRounded sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Sua lista está vazia</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 1.5 }}>Toque no coração de um produto para guardá-lo aqui.</Typography><Button component={Link} href="/#catalogo">Ver produtos</Button></Box>}
+                </Box> : <Box sx={{ py: 6, px: { xs: 1.5, sm: 2 }, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 2.75 }}><FavoriteBorderRounded sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Sua lista está vazia</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 1.5 }}>Toque no coração de um produto para guardá-lo aqui.</Typography><Button component={Link} href="/#catalogo">Ver produtos</Button></Box>}
               </Box>}
 
               {section === "avaliacoes" && <Box>
@@ -409,11 +407,11 @@ export default function MinhaContaView() {
                       <Box sx={{ flex: 1 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary">{review.date}</Typography></Stack><Rating value={review.rating} readOnly size="small" sx={{ my: .7 }} /><Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>{review.comment}</Typography></Box>
                     </Stack>;
                   })}
-                </Stack> : <Box sx={{ py: 6, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3 }}><RateReviewOutlined sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Você ainda não avaliou produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Suas avaliações ficam reunidas nesta área.</Typography></Box>}
+                </Stack> : <Box sx={{ py: 6, px: { xs: 1.5, sm: 2 }, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 2.75 }}><RateReviewOutlined sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Você ainda não avaliou produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Suas avaliações ficam reunidas nesta área.</Typography></Box>}
               </Box>}
             </Paper>
           </Box>
-        ) : <Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center", maxWidth: 650, mx: "auto", my: { xs: 5, sm: 9 } }}>
+        ) : <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 5 }, borderRadius: 2.75, textAlign: "center", maxWidth: 650, mx: "auto", my: { xs: 5, sm: 9 } }}>
           <Avatar sx={{ width: 58, height: 58, mx: "auto", mb: 1.5, bgcolor: "secondary.main", color: "primary.main" }}><AccountCircleOutlined /></Avatar>
           <Typography variant="h5" sx={{ fontWeight: 820 }}>Entre na sua conta LayerUp</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: .8, mb: 2.5 }}>Acesse seus dados, compras, favoritos e avaliações em um só lugar.</Typography>

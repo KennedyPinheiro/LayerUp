@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import AppsRounded from "@mui/icons-material/AppsRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
@@ -8,14 +8,19 @@ import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
+import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import MenuRounded from "@mui/icons-material/MenuRounded";
+import ManageAccountsOutlined from "@mui/icons-material/ManageAccountsOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
+import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import Button from "@mui/material/Button";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
@@ -62,11 +67,15 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   const { mode, toggleMode } = useThemeMode();
   const { itemCount } = useCart();
   const [categoryAnchor, setCategoryAnchor] = useState<HTMLElement | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof categoriasMenu>("Acessórios");
   const [authOpen, setAuthOpen] = useState(false);
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [fotoUsuario, setFotoUsuario] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSeller, setIsSeller] = useState(false);
+  const [userMenuAnchor, setUserMenuAnchor] = useState<HTMLElement | null>(null);
+  const userMenuPaper = useRef<HTMLDivElement | null>(null);
   const [fallbackCatalog, setFallbackCatalog] = useState<Product[]>(produtos);
   const [searchOpen, setSearchOpen] = useState(false);
   const categoryMenuOpen = Boolean(categoryAnchor);
@@ -103,6 +112,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
       currentUser = user;
       const request = ++profileRequest;
       setIsAdmin(user?.app_metadata?.tipo_perfil === "admin");
+      setIsSeller(user?.app_metadata?.tipo_perfil === "vendedor");
       const metadataName = user?.user_metadata?.nome ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name;
       const userName = typeof metadataName === "string" ? metadataName : user?.email?.split("@")[0];
       setNomeUsuario(userName?.split(" ")[0] ?? null);
@@ -136,6 +146,25 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
     };
   }, []);
 
+  const abrirMenuUsuario = (anchor: HTMLElement) => {
+    setUserMenuAnchor(anchor);
+  };
+
+  const fecharMenuSePonteiroSaiu = (event: PointerEvent<HTMLElement>) => {
+    const { clientX, clientY } = event;
+    requestAnimationFrame(() => {
+      const destino = document.elementFromPoint(clientX, clientY);
+      if (destino && (userMenuAnchor?.contains(destino) || userMenuPaper.current?.contains(destino))) return;
+      setUserMenuAnchor(null);
+    });
+  };
+
+  const sairDaConta = async () => {
+    setUserMenuAnchor(null);
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut();
+  };
+
   useEffect(() => {
     if (catalogo) return;
     const supabase = getSupabaseBrowserClient();
@@ -149,17 +178,18 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
 
   return (
     <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "background.paper", borderBottom: 1, borderColor: "divider", boxShadow: "0 3px 16px rgba(42,30,64,.035)" }}>
-      <Box sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto", alignItems: "center", width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, minHeight: { xs: 66, sm: 76 }, columnGap: { xs: .5, sm: 1.5, md: 2 } }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto", alignItems: "center", width: "100%", px: { xs: 1.1, sm: 3, md: 4, lg: 5, xl: 7 }, minHeight: { xs: 58, sm: 76 }, rowGap: { xs: .7, sm: 0 }, pb: { xs: 1, sm: 0 }, columnGap: { xs: .3, sm: 1.5, md: 2 } }}>
+        <IconButton aria-label="Abrir menu" onClick={() => setMobileMenuOpen(true)} sx={{ display: { xs: "inline-flex", sm: "none" }, gridColumn: 1, gridRow: 1, width: 38, height: 38, color: "text.primary" }}><MenuRounded /></IconButton>
         <Link href="/" style={{ display: "flex", textDecoration: "none", color: "inherit", flexShrink: 0 }}>
           <Stack direction="row" spacing={1.1} sx={{ alignItems: "center" }}>
-            <Box sx={{ position: "relative", width: { xs: 108, sm: 124 }, height: { xs: 30, sm: 34 }, borderRadius: 1.5, overflow: "hidden", flexShrink: 0 }}>
-              <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp — início" sx={{ position: "absolute", width: { xs: 119, sm: 136 }, maxWidth: "none", height: "auto", left: { xs: -5.5, sm: -6 }, top: { xs: -5.2, sm: -5.8 }, mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
+            <Box sx={{ position: "relative", width: { xs: 90, sm: 124 }, height: { xs: 27, sm: 34 }, borderRadius: 1.5, overflow: "hidden", flexShrink: 0 }}>
+              <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp — início" sx={{ position: "absolute", width: { xs: 100, sm: 136 }, maxWidth: "none", height: "auto", left: { xs: -4, sm: -6 }, top: { xs: -4.2, sm: -5.8 }, mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
             </Box>
           </Stack>
         </Link>
 
         <ClickAwayListener onClickAway={() => setSearchOpen(false)}>
-          <Box sx={{ position: "relative", width: "100%", minWidth: 0, maxWidth: { sm: 500, lg: 650 }, justifySelf: "center" }}>
+          <Box sx={{ position: "relative", gridColumn: { xs: "1 / -1", sm: 2 }, gridRow: { xs: 2, sm: 1 }, width: "100%", minWidth: 0, maxWidth: { sm: 500, lg: 650 }, justifySelf: "center" }}>
             <OutlinedInput
               value={busca}
               onChange={(event) => { onBuscaChange(event.target.value); setSearchOpen(true); }}
@@ -169,7 +199,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
               size="small"
               startAdornment={<InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>}
               endAdornment={<InputAdornment position="end">{busca && <IconButton size="small" aria-label="Limpar busca" onClick={() => { onBuscaChange(""); setSearchOpen(false); }}><CloseRounded fontSize="small" /></IconButton>}<IconButton size="small" aria-label="Ver resultados da busca" onClick={() => abrirResultados()}><SearchRounded fontSize="small" /></IconButton></InputAdornment>}
-              sx={{ width: "100%", minWidth: 0, borderRadius: 2.5, bgcolor: "background.default", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: 1.05, sm: 1.25 }, fontSize: { xs: ".78rem", sm: ".9rem" } }, "&:hover fieldset": { borderColor: "primary.main" } }}
+              sx={{ width: "100%", minWidth: 0, borderRadius: 2.5, bgcolor: "background.default", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: .8, sm: 1.25 }, fontSize: { xs: ".78rem", sm: ".9rem" } }, "& .MuiInputAdornment-root .MuiIconButton-root": { width: 32, height: 32 }, "&:hover fieldset": { borderColor: "primary.main" } }}
               slotProps={{ input: { "aria-label": "Buscar produtos", "aria-expanded": searchOpen && Boolean(busca.trim()), "aria-controls": "layerup-search-suggestions", role: "combobox", autoComplete: "off" } }}
             />
             {searchOpen && Boolean(busca.trim()) && <Paper id="layerup-search-suggestions" role="listbox" elevation={8} sx={{ position: "absolute", zIndex: 20, top: "calc(100% + 8px)", left: 0, right: 0, overflow: "hidden", border: 1, borderColor: "divider", borderRadius: "16px", boxShadow: "0 18px 45px rgba(30,20,45,.18)" }}>
@@ -185,15 +215,15 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
           </Box>
         </ClickAwayListener>
 
-        <Stack direction="row" spacing={{ xs: 0, sm: .5, md: 1 }} sx={{ gridColumn: 3, flexShrink: 0, alignItems: "center" }}>
-          <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary", width: 40, height: 40 }}>
+        <Stack direction="row" spacing={{ xs: 0, sm: .5, md: 1 }} sx={{ gridColumn: 3, gridRow: 1, flexShrink: 0, alignItems: "center" }}>
+          <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}>
             {mode === "light" ? <DarkModeRounded fontSize="small" /> : <LightModeRounded fontSize="small" />}
           </IconButton>
-          <IconButton component={Link} href="/carrinho" aria-label={`Carrinho com ${itemCount} itens`} sx={{ color: "text.primary", width: 40, height: 40 }}>
+          <IconButton component={Link} href="/carrinho" aria-label={`Carrinho com ${itemCount} itens`} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}>
             <Badge badgeContent={itemCount} color="primary"><ShoppingBagOutlined fontSize="small" /></Badge>
           </IconButton>
         </Stack>
-        <Button component={Link} href={nomeUsuario ? "/minha-conta" : "#entrar"} color="inherit" onClick={(event) => { if (!nomeUsuario) { event.preventDefault(); setAuthOpen(true); } }} sx={{ gridColumn: 4, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
+        <Button color="inherit" aria-haspopup={nomeUsuario ? "menu" : undefined} aria-expanded={Boolean(userMenuAnchor)} onPointerEnter={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onPointerLeave={fecharMenuSePonteiroSaiu} onFocus={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onClick={(event) => { if (!nomeUsuario) setAuthOpen(true); else if (userMenuAnchor) setUserMenuAnchor(null); else abrirMenuUsuario(event.currentTarget); }} sx={{ gridColumn: 4, gridRow: 1, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
           <Avatar src={fotoUsuario || undefined} alt={nomeUsuario ? `Foto de ${nomeUsuario}` : "Conta LayerUp"} sx={{ width: 34, height: 34, bgcolor: "secondary.main", color: "primary.main", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
           <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Olá, {nomeUsuario ?? "visitante"}</Typography>
@@ -202,11 +232,36 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
         </Button>
       </Box>
 
-      <Box sx={{ borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+      <Popover
+        open={Boolean(userMenuAnchor)}
+        anchorEl={userMenuAnchor}
+        onClose={() => setUserMenuAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { ref: userMenuPaper, onPointerLeave: fecharMenuSePonteiroSaiu, sx: { mt: 0, width: 230, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden", boxShadow: "0 16px 42px rgba(37,25,58,.18)" } } }}
+      >
+        <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
+          <Typography variant="body2" sx={{ fontWeight: 800 }}>{nomeUsuario}</Typography>
+          <Typography variant="caption" color="text.secondary">{isAdmin ? "Administrador" : isSeller ? "Vendedor" : "Minha conta LayerUp"}</Typography>
+        </Box>
+        <MenuList dense sx={{ p: .7 }}>
+          <MenuItem component={Link} href="/minha-conta" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+            <ManageAccountsOutlined fontSize="small" /> Meu perfil
+          </MenuItem>
+          {(isSeller || isAdmin) && <MenuItem component={Link} href="/painel-vendedor" onClick={() => setUserMenuAnchor(null)} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1 }}>
+            <StorefrontOutlined fontSize="small" /> Painel do vendedor
+          </MenuItem>}
+          <MenuItem onClick={() => void sairDaConta()} sx={{ minHeight: 42, borderRadius: 1.5, gap: 1.1, color: "error.main" }}>
+            <LogoutRounded fontSize="small" /> Sair
+          </MenuItem>
+        </MenuList>
+      </Popover>
+
+      <Box sx={{ display: { xs: "none", sm: "block" }, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", minHeight: { xs: 44, sm: 48 }, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, gap: 2 }}>
           <Box component="nav" aria-label="Navegação principal" sx={{ display: "flex", flexDirection: "row", alignItems: "center", gap: { xs: .4, sm: 1.2, md: 2 }, minWidth: 0, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
             <Button onClick={(event) => setCategoryAnchor(categoryMenuOpen ? null : event.currentTarget)} aria-haspopup="true" aria-expanded={categoryMenuOpen} size="small" color="inherit" startIcon={<AppsRounded fontSize="small" />} endIcon={<ExpandMoreRounded fontSize="small" sx={{ transition: "transform .18s", transform: categoryMenuOpen ? "rotate(180deg)" : "none" }} />} sx={{ flexShrink: 0, fontWeight: 750, px: { xs: .7, sm: 1.2 }, color: categoryMenuOpen ? "primary.main" : "text.primary" }}>Categorias</Button>
-            <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Produtos</Button>
+            <Button component={Link} href="/busca?q=" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Produtos</Button>
             {isAdmin && <Button component={Link} href="/admin" size="small" color="primary" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 }, fontWeight: 800 }}>Admin</Button>}
             <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Ofertas</Button>
             <Button component={Link} href="/#encomendas" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Personalizados</Button>
@@ -251,6 +306,48 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
           </Box>
         </Box>
       </Popover>
+
+      <Drawer
+        anchor="left"
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        slotProps={{ paper: { sx: { width: "min(86vw, 340px)", borderRadius: "0 20px 20px 0", bgcolor: "background.paper", backgroundImage: "none" } } }}
+      >
+        <Box component="nav" aria-label="Menu lateral" sx={{ display: "flex", flexDirection: "column", height: "100%", p: 2 }}>
+          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", pb: 1.5, borderBottom: 1, borderColor: "divider" }}>
+            <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp" sx={{ width: 118, height: 34, objectFit: "contain", objectPosition: "left center", mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
+            <IconButton aria-label="Fechar menu" onClick={() => setMobileMenuOpen(false)}><CloseRounded /></IconButton>
+          </Stack>
+
+          <Button
+            color="inherit"
+            onClick={() => { setMobileMenuOpen(false); if (nomeUsuario) router.push("/minha-conta"); else setAuthOpen(true); }}
+            sx={{ justifyContent: "flex-start", textAlign: "left", gap: 1.2, px: 1.2, py: 1.4, mt: 1.4, borderRadius: 2.5, bgcolor: "action.hover" }}
+          >
+            <Avatar src={fotoUsuario || undefined} sx={{ width: 40, height: 40, bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
+            <Box sx={{ minWidth: 0 }}><Typography variant="body2" sx={{ fontWeight: 800 }}>{nomeUsuario ? `Olá, ${nomeUsuario}` : "Entre ou cadastre-se"}</Typography><Typography variant="caption" color="text.secondary">{nomeUsuario ? "Acessar meu perfil" : "Sua conta LayerUp"}</Typography></Box>
+          </Button>
+
+          <Stack spacing={.4} sx={{ mt: 1.5 }}>
+            <Button component={Link} href="/busca?q=" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<SearchRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Todos os produtos</Button>
+            <Button component={Link} href="/#catalogo" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Ofertas</Button>
+            <Button component={Link} href="/#encomendas" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<AppsRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Peças personalizadas</Button>
+            {isAdmin && <Button component={Link} href="/admin" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<ManageAccountsOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Administração</Button>}
+            {(isSeller || isAdmin) && <Button component={Link} href="/painel-vendedor" onClick={() => setMobileMenuOpen(false)} color="primary" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2, fontWeight: 750 }}>Painel do vendedor</Button>}
+          </Stack>
+
+          <Typography variant="overline" color="text.secondary" sx={{ mt: 2, mb: .5, px: 1.4, fontWeight: 800, letterSpacing: ".1em" }}>Categorias</Typography>
+          <Box sx={{ minHeight: 0, flex: 1, overflowY: "auto", mx: -.5, px: .5 }}>
+            <Stack spacing={.2}>
+              {(Object.keys(categoriasMenu) as Array<keyof typeof categoriasMenu>).map((category) => <Button key={category} component={Link} href={`/busca?q=${encodeURIComponent(category)}`} onClick={() => setMobileMenuOpen(false)} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", minHeight: 42, px: 1.4, borderRadius: 2, fontSize: ".9rem" }}>{category}</Button>)}
+            </Stack>
+          </Box>
+
+          <Button onClick={toggleMode} color="inherit" startIcon={mode === "light" ? <DarkModeRounded /> : <LightModeRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, mt: 1, px: 1.4, borderTop: 1, borderColor: "divider", borderRadius: 0 }}>
+            {mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
+          </Button>
+        </Box>
+      </Drawer>
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </Box>
   );

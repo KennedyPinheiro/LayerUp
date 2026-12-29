@@ -76,7 +76,7 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
 
   return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
     <MarketplaceHeader busca={query} onBuscaChange={setQuery} catalogo={catalogo} />
-    <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 3, sm: 4 }, pb: { xs: 5, sm: 7 } }}>
+    <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.2, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 2, sm: 4 }, pb: { xs: 4, sm: 7 } }}>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { xs: "flex-start", sm: "flex-end" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}>
         <Box>
           <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>Busca na LayerUp</Typography>
@@ -120,7 +120,7 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
               </Select>
             </FormControl>
           </Stack>
-          {resultados.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))", xl: "repeat(5, minmax(0, 1fr))" }, gap: { xs: 1.1, sm: 1.7, md: 2 } }}>
+          {resultados.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))", xl: "repeat(5, minmax(0, 1fr))" }, gap: { xs: .75, sm: 1.7, md: 2 } }}>
             {resultados.map((product) => <ProductCard key={product.id} produto={product} onAdicionar={(item) => router.push(`/produto/${item.id}`)} />)}
           </Box> : <Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, borderRadius: "18px", textAlign: "center" }}>
             <SearchRounded sx={{ color: "text.disabled", fontSize: 38 }} />

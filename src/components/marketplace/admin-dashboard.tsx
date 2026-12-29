@@ -119,7 +119,7 @@ export default function AdminDashboard() {
           <Box>
             <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>ADMINISTRAÇÃO</Typography>
             <Typography variant="h1" sx={{ fontSize: { xs: "1.9rem", sm: "2.6rem" }, fontWeight: 850, letterSpacing: "-.055em" }}>Acesso de vendedores</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Conceda ou remova acesso ao painel usando o e-mail cadastrado no LayerUp.</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Conceda ou remova acesso ao painel usando o e-mail da conta LayerUp ou da identidade Google vinculada.</Typography>
           </Box>
           {user?.app_metadata?.tipo_perfil === "admin" && <Button component={Link} href="/painel-vendedor" variant="outlined" startIcon={<StorefrontOutlined />} sx={{ borderRadius: 2.5 }}>Meu painel de vendedor</Button>}
         </Stack>
@@ -128,7 +128,7 @@ export default function AdminDashboard() {
           <WhatsappConnectionCard />
           <Paper component="form" onSubmit={cadastrarVendedor} variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}>
             <Typography variant="h6" sx={{ fontWeight: 800 }}>Adicionar vendedor</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>A pessoa precisa criar a conta LayerUp com esse e-mail antes de receber acesso.</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>A pessoa precisa entrar no LayerUp ao menos uma vez com a conta Google. Use o mesmo e-mail exibido nessa conta.</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ maxWidth: 720 }}>
               <TextField type="email" label="E-mail da conta" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth autoComplete="email" />
               <Button type="submit" variant="contained" disabled={saving} startIcon={<AddRounded />} sx={{ minWidth: { sm: 190 }, minHeight: 56, borderRadius: 2.5 }}>{saving ? "Salvando…" : "Conceder acesso"}</Button>

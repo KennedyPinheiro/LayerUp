@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <Snackbar
         key={`${toast?.severity}-${toast?.message}`}
         open={Boolean(toast)}
-        autoHideDuration={toast?.severity === "error" ? 5500 : 3500}
+        autoHideDuration={toast?.severity === "error" ? 4000 : 2500}
         onClose={(_, reason) => { if (reason !== "clickaway") setToast(null); }}
         anchorOrigin={{ vertical: "top", horizontal: "right" }}
         slots={{ transition: SlideFromRight }}

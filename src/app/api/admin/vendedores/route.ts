@@ -23,6 +23,22 @@ async function listarUsuarios() {
   return { admin, users };
 }
 
+function normalizarEmail(email: string) {
+  return email.trim().toLocaleLowerCase("en-US");
+}
+
+function usuarioTemEmail(user: User, email: string) {
+  const procurado = normalizarEmail(email);
+  return [user.email, ...(user.identities ?? []).map((identity) => identity.identity_data?.email)]
+    .some((candidato) => typeof candidato === "string" && normalizarEmail(candidato) === procurado);
+}
+
+function encontrarUsuario(users: User[], email: string) {
+  const procurado = normalizarEmail(email);
+  return users.find((user) => typeof user.email === "string" && normalizarEmail(user.email) === procurado)
+    ?? users.find((user) => usuarioTemEmail(user, email));
+}
+
 export async function GET() {
   if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
   try {
@@ -46,13 +62,13 @@ export async function POST(request: NextRequest) {
   if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
   try {
     const body = await request.json() as { email?: unknown };
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = typeof body.email === "string" ? body.email.trim() : "";
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
     }
     const { admin, users } = await listarUsuarios();
-    const target = users.find((user) => user.email?.trim().toLowerCase() === email);
-    if (!target) return NextResponse.json({ error: "Não encontramos uma conta com esse e-mail. Peça para a pessoa criar a conta primeiro." }, { status: 404 });
+    const target = encontrarUsuario(users, email);
+    if (!target) return NextResponse.json({ error: "Não encontramos essa conta no projeto Supabase conectado. Confira o e-mail exibido na conta Google e se a pessoa já entrou no LayerUp com ele." }, { status: 404 });
     if (target.app_metadata?.tipo_perfil === "admin") {
       return NextResponse.json({ error: "Uma conta Admin não pode ser rebaixada ou cadastrada como vendedor." }, { status: 409 });
     }
@@ -61,7 +77,7 @@ export async function POST(request: NextRequest) {
       app_metadata: { ...target.app_metadata, tipo_perfil: "vendedor" },
     });
     if (error) throw error;
-    return NextResponse.json({ ok: true, email, mensagem: "Acesso de vendedor concedido. A pessoa deve entrar novamente para atualizar a sessão." });
+    return NextResponse.json({ ok: true, email: target.email ?? email, mensagem: "Acesso de vendedor concedido. A pessoa deve sair e entrar novamente para atualizar a sessão." });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Não foi possível conceder o acesso de vendedor.";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -72,10 +88,10 @@ export async function DELETE(request: NextRequest) {
   if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
   try {
     const body = await request.json() as { email?: unknown };
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = typeof body.email === "string" ? body.email.trim() : "";
     if (!email) return NextResponse.json({ error: "Informe o e-mail do vendedor." }, { status: 400 });
     const { admin, users } = await listarUsuarios();
-    const target = users.find((user) => user.email?.trim().toLowerCase() === email);
+    const target = encontrarUsuario(users, email);
     if (!target || target.app_metadata?.tipo_perfil !== "vendedor") {
       return NextResponse.json({ error: "Não encontramos esse vendedor." }, { status: 404 });
     }
