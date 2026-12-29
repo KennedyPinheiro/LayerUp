@@ -33,13 +33,13 @@ import { urlImagemProduto } from "@/lib/product-images";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos } from "@/lib/products";
 import { useToast } from "@/components/ui/toast-provider";
+import { useFavorites } from "./favorites-provider";
 
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
 type ProfileUser = { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
 type SavedOrder = { id: string; usuarioId: string; data: string; total: number; status: string; entrega: string; pagamento?: string; itens: Array<{ productId: number; quantity: number; color?: string; nomeProduto?: string; precoUnitario?: number }> };
 
-const FAVORITES_KEY = "layerup-favoritos";
 const REVIEWS_KEY = "layerup-avaliacoes";
 const ORDERS_KEY = "layerup-pedidos";
 const paymentLabels: Record<string, string> = { a_combinar: "A combinar", presencial: "Presencial", pix: "Pix", dinheiro: "Dinheiro", cartao_debito: "Cartão de débito", cartao_credito: "Cartão de crédito" };
@@ -73,7 +73,7 @@ export default function MinhaContaView() {
   const [telefone, setTelefone] = useState("");
   const [fotoPerfil, setFotoPerfil] = useState("");
   const [fotoUrl, setFotoUrl] = useState("");
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const { ids: favorites, toggle: toggleFavorite } = useFavorites();
   const [reviews, setReviews] = useState<SavedReview[]>([]);
   const [orders, setOrders] = useState<SavedOrder[]>([]);
   const [catalogo, setCatalogo] = useState(produtos);
@@ -88,8 +88,6 @@ export default function MinhaContaView() {
 
   useEffect(() => {
     try {
-      const storedFavorites: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
-      if (Array.isArray(storedFavorites)) setFavorites(storedFavorites.filter((id): id is number => Number.isInteger(id)));
       const storedReviews: unknown = JSON.parse(localStorage.getItem(REVIEWS_KEY) ?? "[]");
       if (Array.isArray(storedReviews)) setReviews(storedReviews.filter((item): item is SavedReview => item && Number.isInteger(item.productId) && typeof item.rating === "number" && typeof item.comment === "string"));
       const storedOrders: unknown = JSON.parse(localStorage.getItem(ORDERS_KEY) ?? "[]");
@@ -97,7 +95,6 @@ export default function MinhaContaView() {
       const sellerProducts: unknown = JSON.parse(localStorage.getItem("layerup-vendedor-produtos") ?? "null");
       if (Array.isArray(sellerProducts)) setCatalogo(sellerProducts.filter((product) => product && product.visivel !== false && typeof product.id === "number"));
     } catch {
-      localStorage.removeItem(FAVORITES_KEY);
       localStorage.removeItem(REVIEWS_KEY);
     }
 
@@ -112,21 +109,6 @@ export default function MinhaContaView() {
       setTelefone(String(metadata.telefone ?? ""));
       if (current) {
         setAuthOpen(false);
-        void (async () => {
-          const { data: favoriteRows, error } = await supabase.from("favoritos").select("produto_id").eq("comprador_id", current.id);
-          if (error) return;
-          const remoteIds = (favoriteRows ?? []).map((item: { produto_id: number }) => Number(item.produto_id));
-          let localIds: number[] = [];
-          try {
-            const local: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
-            if (Array.isArray(local)) localIds = local.filter((id): id is number => Number.isInteger(id));
-          } catch { /* Mantém os favoritos já carregados. */ }
-          const missing = localIds.filter((id) => !remoteIds.includes(id));
-          if (missing.length) await supabase.from("favoritos").insert(missing.map((produto_id) => ({ comprador_id: current.id, produto_id })));
-          const merged = [...new Set([...remoteIds, ...localIds])];
-          setFavorites(merged);
-          localStorage.setItem(FAVORITES_KEY, JSON.stringify(merged));
-        })();
         void supabase.from("perfis").select("nome,telefone,foto_perfil").eq("id", current.id).maybeSingle().then(async ({ data }) => {
           if (!active || !data) return;
           setNome(data.nome || String(metadata.nome ?? metadata.full_name ?? metadata.name ?? ""));
@@ -292,11 +274,7 @@ export default function MinhaContaView() {
   };
 
   const removeFavorite = async (id: number) => {
-    const next = favorites.filter((favoriteId) => favoriteId !== id);
-    setFavorites(next);
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event("layerup:favorites-updated"));
-    if (user) await getSupabaseBrowserClient()?.from("favoritos").delete().eq("comprador_id", user.id).eq("produto_id", id);
+    if (favorites.includes(id)) await toggleFavorite(id);
   };
 
   const signOut = async () => {

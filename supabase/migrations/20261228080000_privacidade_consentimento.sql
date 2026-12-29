@@ -4,7 +4,7 @@ create table public.aceites_documentos (
   usuario_id uuid not null references auth.users (id) on delete cascade,
   documento text not null check (documento in ('termos_de_uso', 'aviso_de_privacidade')),
   versao text not null,
-  origem text not null check (origem in ('cadastro_email', 'login_email', 'oauth_google')),
+  origem text not null check (origem in ('cadastro_email', 'oauth_google')),
   aceito_em timestamptz not null default now()
 );
 
@@ -37,7 +37,7 @@ begin
   end if;
   if p_versao_termos <> '2026-12-29'
      or p_versao_privacidade <> '2026-12-29'
-     or p_origem not in ('login_email', 'oauth_google') then
+     or p_origem <> 'oauth_google' then
     raise exception 'Versão ou origem do aceite inválida.';
   end if;
 

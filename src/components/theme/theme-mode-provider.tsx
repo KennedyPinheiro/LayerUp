@@ -5,22 +5,48 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 
 type ColorMode = "light" | "dark";
+const THEME_STORAGE_KEY = "layerup-tema";
 type ThemeModeContextValue = {
   mode: ColorMode;
   toggleMode: () => void;
 };
 
 const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
+let inMemoryThemeMode: ColorMode = "light";
+
+function subscribeToThemeMode(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("layerup:theme-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("layerup:theme-change", onChange);
+  };
+}
+
+function getThemeSnapshot(): ColorMode {
+  try {
+    const storedMode = localStorage.getItem(THEME_STORAGE_KEY);
+    if (storedMode === "light" || storedMode === "dark") return storedMode;
+  } catch {
+    // Usa o valor em memória quando o armazenamento local está bloqueado.
+  }
+  return inMemoryThemeMode;
+}
+
+function getServerThemeSnapshot(): ColorMode {
+  return "light";
+}
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<ColorMode>("light");
+  const mode = useSyncExternalStore(subscribeToThemeMode, getThemeSnapshot, getServerThemeSnapshot);
+
   useEffect(() => {
     document.documentElement.dataset.layerupTheme = mode;
   }, [mode]);
@@ -66,7 +92,19 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     [mode],
   );
   const value = useMemo(
-    () => ({ mode, toggleMode: () => setMode((current) => (current === "light" ? "dark" : "light")) }),
+    () => ({
+      mode,
+      toggleMode: () => {
+        const nextMode = mode === "light" ? "dark" : "light";
+        inMemoryThemeMode = nextMode;
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, nextMode);
+        } catch {
+          // A preferência continua ativa na sessão sem persistência local.
+        }
+        window.dispatchEvent(new Event("layerup:theme-change"));
+      },
+    }),
     [mode],
   );
 

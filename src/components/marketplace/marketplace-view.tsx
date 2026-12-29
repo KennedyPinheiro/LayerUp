@@ -109,7 +109,7 @@ export default function MarketplaceView() {
 
   return (
     <Box className="layerup-enter" sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
-      <MarketplaceHeader busca={busca} onBuscaChange={setBusca} />
+      <MarketplaceHeader busca={busca} onBuscaChange={setBusca} catalogo={catalogo} />
       <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 2, sm: 3, lg: 4 }, pb: { xs: 4, sm: 5 } }}>
         <Paper
           className="layerup-enter"
@@ -123,7 +123,7 @@ export default function MarketplaceView() {
             <Typography variant="h1" sx={{ color: "#fff", fontSize: { xs: "2.55rem", sm: "3.4rem", md: "4.2rem" }, fontWeight: 820, lineHeight: 1.03, letterSpacing: "-.065em" }}>Peças únicas.<br /><Box component="span" sx={{ color: "#c9b5ff" }}>Feitas para durar.</Box></Typography>
             <Typography sx={{ color: "rgba(255,255,255,.72)", fontSize: { xs: ".98rem", md: "1.08rem" }, lineHeight: 1.7, maxWidth: 450 }}>Objetos impressos em 3D para deixar sua rotina mais bonita, prática e com a sua cara.</Typography>
             <Stack direction="row" spacing={1.2} useFlexGap sx={{ pt: .3, flexWrap: "wrap" }}>
-              <Button variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })} sx={{ color: "#fff", "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Explorar produtos</Button>
+              <Button variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })} sx={{ color: (theme) => theme.palette.mode === "light" ? "#281d3c" : "#fff", "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Explorar produtos</Button>
               <Button variant="outlined" onClick={() => setModalEncomenda(true)} sx={{ color: "#fff", borderColor: "rgba(255,255,255,.32)", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Criar peça personalizada</Button>
             </Stack>
           </Stack>

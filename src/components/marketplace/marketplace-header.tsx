@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import AppsRounded from "@mui/icons-material/AppsRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
@@ -8,11 +9,13 @@ import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import Button from "@mui/material/Button";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
@@ -25,12 +28,16 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { produtos, type Product } from "@/lib/products";
+import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
+import { urlImagemProduto } from "@/lib/product-images";
 import AuthDialog from "./auth-dialog";
 import { useCart } from "./cart-provider";
 
 type MarketplaceHeaderProps = {
   busca: string;
   onBuscaChange: (value: string) => void;
+  catalogo?: Product[];
 };
 
 const categoriasMenu = {
@@ -47,7 +54,11 @@ const categoriasMenu = {
   Formatura: ["Lembranças de formatura", "Miniaturas personalizadas", "Encomendas personalizadas"],
 };
 
-export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceHeaderProps) {
+const moeda = (valor: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+const normalizar = (value: string) => value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
+export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: MarketplaceHeaderProps) {
+  const router = useRouter();
   const { mode, toggleMode } = useThemeMode();
   const { itemCount } = useCart();
   const [categoryAnchor, setCategoryAnchor] = useState<HTMLElement | null>(null);
@@ -56,9 +67,30 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [fotoUsuario, setFotoUsuario] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [fallbackCatalog, setFallbackCatalog] = useState<Product[]>(produtos);
+  const [searchOpen, setSearchOpen] = useState(false);
   const categoryMenuOpen = Boolean(categoryAnchor);
+  const searchCatalog = catalogo ?? fallbackCatalog;
+  const suggestions = useMemo(() => {
+    const query = normalizar(busca);
+    if (!query) return [];
+    return searchCatalog.filter((product) => normalizar(`${product.nome} ${product.categoria} ${product.descricao} ${product.tag ?? ""}`).includes(query)).slice(0, 5);
+  }, [busca, searchCatalog]);
+
+  const abrirResultados = (query = busca) => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setSearchOpen(false);
+    router.push(`/busca?q=${encodeURIComponent(trimmed)}`);
+  };
 
   const closeCategoryMenu = () => setCategoryAnchor(null);
+
+  useEffect(() => {
+    const requestAuthentication = () => setAuthOpen(true);
+    window.addEventListener("layerup:auth-required", requestAuthentication);
+    return () => window.removeEventListener("layerup:auth-required", requestAuthentication);
+  }, []);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -104,6 +136,17 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
     };
   }, []);
 
+  useEffect(() => {
+    if (catalogo) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let active = true;
+    void supabase.rpc("layerup_listar_produtos_visiveis", { p_produto_id: null }).then(({ data }) => {
+      if (active && data) setFallbackCatalog((data as ProdutoBanco[]).map(mapearProdutoBanco));
+    });
+    return () => { active = false; };
+  }, [catalogo]);
+
   return (
     <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "background.paper", borderBottom: 1, borderColor: "divider", boxShadow: "0 3px 16px rgba(42,30,64,.035)" }}>
       <Box sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto", alignItems: "center", width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, minHeight: { xs: 66, sm: 76 }, columnGap: { xs: .5, sm: 1.5, md: 2 } }}>
@@ -115,15 +158,32 @@ export default function MarketplaceHeader({ busca, onBuscaChange }: MarketplaceH
           </Stack>
         </Link>
 
-        <OutlinedInput
-          value={busca}
-          onChange={(event) => onBuscaChange(event.target.value)}
-          placeholder="Buscar produtos e peças personalizadas"
-          size="small"
-          startAdornment={<InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>}
-          sx={{ width: "100%", minWidth: 0, maxWidth: { sm: 500, lg: 650 }, justifySelf: "center", borderRadius: 2.5, bgcolor: "background.default", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: 1.05, sm: 1.25 }, fontSize: { xs: ".78rem", sm: ".9rem" } }, "&:hover fieldset": { borderColor: "primary.main" } }}
-          slotProps={{ input: { "aria-label": "Buscar produtos" } }}
-        />
+        <ClickAwayListener onClickAway={() => setSearchOpen(false)}>
+          <Box sx={{ position: "relative", width: "100%", minWidth: 0, maxWidth: { sm: 500, lg: 650 }, justifySelf: "center" }}>
+            <OutlinedInput
+              value={busca}
+              onChange={(event) => { onBuscaChange(event.target.value); setSearchOpen(true); }}
+              onFocus={() => { if (busca.trim()) setSearchOpen(true); }}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); abrirResultados(); } if (event.key === "Escape") setSearchOpen(false); }}
+              placeholder="Buscar produtos e peças personalizadas"
+              size="small"
+              startAdornment={<InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>}
+              endAdornment={<InputAdornment position="end">{busca && <IconButton size="small" aria-label="Limpar busca" onClick={() => { onBuscaChange(""); setSearchOpen(false); }}><CloseRounded fontSize="small" /></IconButton>}<IconButton size="small" aria-label="Ver resultados da busca" onClick={() => abrirResultados()}><SearchRounded fontSize="small" /></IconButton></InputAdornment>}
+              sx={{ width: "100%", minWidth: 0, borderRadius: 2.5, bgcolor: "background.default", "& fieldset": { borderColor: "divider" }, "& input": { py: { xs: 1.05, sm: 1.25 }, fontSize: { xs: ".78rem", sm: ".9rem" } }, "&:hover fieldset": { borderColor: "primary.main" } }}
+              slotProps={{ input: { "aria-label": "Buscar produtos", "aria-expanded": searchOpen && Boolean(busca.trim()), "aria-controls": "layerup-search-suggestions", role: "combobox", autoComplete: "off" } }}
+            />
+            {searchOpen && Boolean(busca.trim()) && <Paper id="layerup-search-suggestions" role="listbox" elevation={8} sx={{ position: "absolute", zIndex: 20, top: "calc(100% + 8px)", left: 0, right: 0, overflow: "hidden", border: 1, borderColor: "divider", borderRadius: "16px", boxShadow: "0 18px 45px rgba(30,20,45,.18)" }}>
+              {suggestions.length ? <Stack sx={{ py: .6 }}>
+                {suggestions.map((product) => <Button key={product.id} component={Link} href={`/produto/${product.id}`} role="option" aria-selected="false" onClick={() => setSearchOpen(false)} color="inherit" sx={{ justifyContent: "flex-start", textAlign: "left", px: 1.2, py: .8, gap: 1.2, borderRadius: 0, minHeight: 66 }}>
+                  {product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt="" sx={{ width: 48, height: 48, borderRadius: "10px", objectFit: "cover", flexShrink: 0 }} /> : <Box sx={{ width: 48, height: 48, borderRadius: "10px", display: "grid", placeItems: "center", flexShrink: 0, bgcolor: "action.hover", color: "primary.main" }}><SearchRounded fontSize="small" /></Box>}
+                  <Box sx={{ minWidth: 0, flex: 1 }}><Typography variant="body2" noWrap sx={{ fontWeight: 750 }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary" noWrap>{product.categoria}</Typography></Box>
+                  <Typography variant="body2" sx={{ fontWeight: 750, flexShrink: 0 }}>{moeda(product.precoDesconto ?? product.preco)}</Typography>
+                </Button>)}
+                <Button onClick={() => abrirResultados()} endIcon={<SearchRounded />} sx={{ mx: 1, mt: .4, borderRadius: "10px", justifyContent: "space-between" }}>Ver todos os resultados para “{busca.trim()}”</Button>
+              </Stack> : <Box sx={{ p: 2 }}><Typography variant="body2" color="text.secondary">Nenhum produto encontrado.</Typography><Button onClick={() => abrirResultados()} sx={{ mt: .5, px: 0 }}>Abrir busca completa</Button></Box>}
+            </Paper>}
+          </Box>
+        </ClickAwayListener>
 
         <Stack direction="row" spacing={{ xs: 0, sm: .5, md: 1 }} sx={{ gridColumn: 3, flexShrink: 0, alignItems: "center" }}>
           <IconButton aria-label={mode === "light" ? "Ativar modo escuro" : "Ativar modo claro"} onClick={toggleMode} sx={{ color: "text.primary", width: 40, height: 40 }}>

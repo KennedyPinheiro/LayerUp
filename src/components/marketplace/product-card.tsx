@@ -25,7 +25,7 @@ const moeda = (valor: number) =>
 export default function ProductCard({ produto, onAdicionar }: ProductCardProps) {
   const { favorito, saving, toggleFavorite } = useProductFavorite(produto.id);
   return (
-    <Card sx={{ p: 1.25, height: "100%", borderRadius: 4, transition: "transform .2s, box-shadow .2s", "&:hover": { transform: "translateY(-4px)", boxShadow: "0 18px 42px rgba(48, 33, 75, .09)" } }}>
+    <Card sx={{ p: 1.5, height: "100%", borderRadius: "22px", overflow: "hidden", transition: "transform .2s, box-shadow .2s", "&:hover": { transform: "translateY(-4px)", boxShadow: "0 18px 42px rgba(48, 33, 75, .09)" } }}>
       <Box sx={{ position: "relative" }}>
         <Link href={`/produto/${produto.id}`} aria-label={`Ver detalhes de ${produto.nome}`} style={{ display: "block", borderRadius: 12, overflow: "hidden" }}>
           {produto.imagens?.[0]
@@ -37,7 +37,7 @@ export default function ProductCard({ produto, onAdicionar }: ProductCardProps) 
           {favorito ? <FavoriteRounded fontSize="small" /> : <FavoriteBorderRounded fontSize="small" />}
         </IconButton>
       </Box>
-      <CardContent sx={{ px: 1.1, pt: 1.8, pb: "8px !important" }}>
+      <CardContent sx={{ px: 1, pt: 1.4, pb: "8px !important" }}>
         <Typography variant="caption" color="text.secondary" sx={{ letterSpacing: ".04em" }}>{produto.categoria}</Typography>
         <Typography component={Link} href={`/produto/${produto.id}`} variant="subtitle1" sx={{ display: "block", color: "text.primary", textDecoration: "none", fontWeight: 700, mt: 0.3, lineHeight: 1.35, minHeight: 44, "&:hover": { color: "primary.main" } }}>{produto.nome}</Typography>
         <Stack direction="row" spacing={.55} sx={{ mt: .5, color: "text.secondary", alignItems: "center" }}>

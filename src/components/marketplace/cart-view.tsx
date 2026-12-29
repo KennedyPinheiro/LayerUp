@@ -145,7 +145,7 @@ export default function CartView() {
 
   return (
     <Box className="layerup-enter" sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
-      <MarketplaceHeader busca={busca} onBuscaChange={setBusca} />
+      <MarketplaceHeader busca={busca} onBuscaChange={setBusca} catalogo={catalogo} />
       <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 2.5, sm: 4 }, pb: { xs: 4, sm: 5 } }}>
         <Button component={Link} href="/#catalogo" startIcon={<ArrowBackRounded />} color="inherit" sx={{ mb: 2, px: 0, minHeight: 36 }}>Continuar comprando</Button>
         <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "flex-end" }, gap: 1.5, mb: 3 }}>

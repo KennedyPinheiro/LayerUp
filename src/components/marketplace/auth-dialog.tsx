@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Google from "@mui/icons-material/Google";
 import LockOutlined from "@mui/icons-material/LockOutlined";
-import Link from "next/link";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import AlternateEmailRounded from "@mui/icons-material/AlternateEmailRounded";
 import Box from "@mui/material/Box";
@@ -24,6 +23,7 @@ import Typography from "@mui/material/Typography";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
 import { useToast } from "@/components/ui/toast-provider";
+import LegalDocumentDialog, { type LegalDocument } from "./legal-document-dialog";
 
 type AuthDialogProps = { open: boolean; onClose: () => void; onAuthenticated?: () => void; description?: string };
 type AuthMode = "entrar" | "cadastro";
@@ -40,6 +40,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
   const [email, setEmail] = useState("");
   const [lembrarEmail, setLembrarEmail] = useState(false);
   const [aceitouDocumentos, setAceitouDocumentos] = useState(false);
+  const [legalDocument, setLegalDocument] = useState<LegalDocument | null>(null);
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -73,7 +74,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
   const entrarComGoogle = async () => {
     limparMensagens();
-    if (!aceitouDocumentos) {
+    if (modo === "cadastro" && !aceitouDocumentos) {
       setErro("Leia e aceite os Termos de Uso e o Aviso de Privacidade para continuar.");
       return;
     }
@@ -87,7 +88,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
     const next = `${window.location.pathname}${window.location.search}`;
     const redirectTo = new URL("/auth/callback", window.location.origin);
     redirectTo.searchParams.set("next", next);
-    redirectTo.searchParams.set("aceite", `${TERMOS_VERSION}:${PRIVACIDADE_VERSION}`);
+    if (modo === "cadastro") redirectTo.searchParams.set("aceite", `${TERMOS_VERSION}:${PRIVACIDADE_VERSION}`);
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: redirectTo.toString() },
@@ -105,7 +106,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
       setErro("As senhas não coincidem.");
       return;
     }
-    if (!aceitouDocumentos) {
+    if (modo === "cadastro" && !aceitouDocumentos) {
       setErro("Leia e aceite os Termos de Uso e o Aviso de Privacidade para continuar.");
       return;
     }
@@ -159,19 +160,6 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
       return;
     }
 
-    if (modo === "entrar") {
-      const { error: consentError } = await supabase.rpc("layerup_registrar_aceite_legal", {
-        p_versao_termos: TERMOS_VERSION,
-        p_versao_privacidade: PRIVACIDADE_VERSION,
-        p_origem: "login_email",
-      });
-      if (consentError) {
-        await supabase.auth.signOut();
-        showToast("error", "Não foi possível registrar seu aceite. Tente novamente.");
-        return;
-      }
-    }
-
     setAceitouDocumentos(false);
     onAuthenticated?.();
     onClose();
@@ -179,7 +167,8 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
   };
 
   return (
-    <Dialog open={open} onClose={() => { setAceitouDocumentos(false); onClose(); }} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { borderRadius: 4, overflow: "hidden" } } }}>
+    <Fragment>
+    <Dialog open={open} onClose={() => { setAceitouDocumentos(false); setLegalDocument(null); onClose(); }} fullWidth maxWidth="sm" slotProps={{ paper: { sx: { width: { xs: "calc(100% - 24px)", sm: 520 }, maxWidth: "none", borderRadius: { xs: "18px", sm: "22px" }, overflow: "hidden" } } }}>
       <Box sx={{ px: { xs: 2.5, sm: 3.5 }, pt: 3, pb: 2.2, textAlign: "center", background: (theme) => theme.palette.mode === "light" ? "linear-gradient(135deg, #f2edff, #fff)" : "linear-gradient(135deg, #302544, #1b191f)" }}>
         <Box sx={{ position: "relative", width: 200, height: 46, mx: "auto", mb: 1.2, borderRadius: 2, overflow: "hidden" }}>
           <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp" sx={{ position: "absolute", width: 220, maxWidth: "none", height: "auto", left: -12, top: -11, mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
@@ -188,14 +177,14 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
         <Typography variant="body2" color="text.secondary" sx={{ mt: .6 }}>{description ?? "Entre para acompanhar seus pedidos e salvar seus produtos."}</Typography>
       </Box>
 
-      <DialogContent sx={{ px: { xs: 2.5, sm: 3.5 }, pt: 0, pb: 3 }}>
+      <DialogContent sx={{ px: { xs: 2.5, sm: 4 }, pt: 0, pb: { xs: 2.5, sm: 3.5 } }}>
         <Tabs value={modo} onChange={(_, value: AuthMode) => { setModo(value); setAceitouDocumentos(false); setConfirmarSenha(""); limparMensagens(); }} variant="fullWidth" sx={{ mb: 2.2, borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 48, fontWeight: 750 } }}>
           <Tab value="entrar" label="Entrar" />
           <Tab value="cadastro" label="Criar conta" />
         </Tabs>
 
         <Button fullWidth variant="outlined" onClick={entrarComGoogle} disabled={carregando} startIcon={<Google sx={{ color: "#4285F4" }} />} sx={{ minHeight: 46, borderColor: "divider", color: "text.primary", borderRadius: 2.5, fontWeight: 700 }}>
-          Continuar com Google
+          {modo === "cadastro" ? "Criar conta com Google" : "Entrar com Google"}
         </Button>
 
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", my: 2.2 }}>
@@ -211,21 +200,26 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
             {modo === "entrar" && <FormControlLabel control={<Checkbox checked={lembrarEmail} onChange={(event) => alterarLembrarEmail(event.target.checked)} size="small" />} label="Lembrar meu e-mail" sx={{ alignSelf: "flex-start", mt: -.7, mb: -.6, "& .MuiFormControlLabel-label": { fontSize: ".875rem", color: "text.secondary" } }} />}
             <TextField label="Senha" type="password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete={modo === "entrar" ? "current-password" : "new-password"} slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth />
             {modo === "cadastro" && <TextField label="Confirmar senha" type="password" value={confirmarSenha} onChange={(event) => setConfirmarSenha(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth error={Boolean(erro && senha !== confirmarSenha)} helperText={erro && senha !== confirmarSenha ? "As senhas precisam ser iguais." : " "} />}
-            <FormControlLabel
-              control={<Checkbox checked={aceitouDocumentos} onChange={(event) => { setAceitouDocumentos(event.target.checked); if (event.target.checked) limparMensagens(); }} required />}
-              label={<Typography variant="body2" color="text.secondary">Li e aceito os <Link href="/termos-de-uso" target="_blank" rel="noreferrer">Termos de Uso</Link> e o <Link href="/privacidade" target="_blank" rel="noreferrer">Aviso de Privacidade</Link>.</Typography>}
-              sx={{ alignItems: "flex-start", mx: 0, "& .MuiCheckbox-root": { pt: 0 }, "& .MuiFormControlLabel-label": { lineHeight: 1.5 } }}
-            />
+            {modo === "cadastro" && <FormControlLabel
+              control={<Checkbox checked={aceitouDocumentos} onChange={(event) => { setAceitouDocumentos(event.target.checked); if (event.target.checked) limparMensagens(); }} />}
+              label={<Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>
+                Li e aceito os{" "}
+                <Button type="button" onClick={(event) => { event.stopPropagation(); setLegalDocument("terms"); }} variant="text" sx={{ minWidth: 0, minHeight: 0, p: 0, mx: .3, borderRadius: 0, color: "primary.main", fontSize: "inherit", fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 3 }}>Termos de Uso</Button>
+                e o{" "}
+                <Button type="button" onClick={(event) => { event.stopPropagation(); setLegalDocument("privacy"); }} variant="text" sx={{ minWidth: 0, minHeight: 0, p: 0, mx: .3, borderRadius: 0, color: "primary.main", fontSize: "inherit", fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 3 }}>Aviso de Privacidade</Button>.
+              </Typography>}
+              sx={{ alignItems: "flex-start", mx: 0, "& .MuiCheckbox-root": { pt: 0, mr: .4 }, "& .MuiFormControlLabel-label": { lineHeight: 1.5 } }}
+            />}
             {erro && <Typography role="alert" color="error" variant="caption">{erro}</Typography>}
             <Button type="submit" fullWidth variant="contained" disabled={carregando} sx={{ minHeight: 46, borderRadius: 2.5, fontWeight: 800 }}>
               {carregando ? <CircularProgress size={22} color="inherit" /> : modo === "entrar" ? "Entrar" : "Criar minha conta"}
             </Button>
           </Stack>
         </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, textAlign: "center", lineHeight: 1.5 }}>
-          O aceite será registrado com a versão dos documentos e a data do acesso.
-        </Typography>
+        {modo === "cadastro" && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, textAlign: "center", lineHeight: 1.5 }}>O aceite será registrado com a versão dos documentos e a data do cadastro.</Typography>}
       </DialogContent>
     </Dialog>
+    <LegalDocumentDialog open={Boolean(legalDocument)} document={legalDocument ?? "terms"} onClose={() => setLegalDocument(null)} onDocumentChange={setLegalDocument} />
+    </Fragment>
   );
 }

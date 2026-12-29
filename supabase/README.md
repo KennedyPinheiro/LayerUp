@@ -37,7 +37,7 @@ Para habilitar a aplicação Next.js, copie `.env.example` para `.env.local` e c
 
 ## Estado da integração
 
-O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos de usuários autenticados e histórico de pedidos também usam as tabelas remotas. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços, cores e estoque no banco e registra o pedido. Preferências locais antigas ainda servem de fallback/migração para favoritos e dados de demonstração.
+O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos vinculados à conta autenticada e histórico de pedidos também usam as tabelas remotas. Favoritos não são salvos para visitantes nem migrados entre contas; ao tentar favoritar como visitante, a aplicação pede login e conclui a ação após a autenticação. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços e estoque no banco e registra o pedido.
 
 Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; as versões `20261228000000` até `20261228060000` devem aparecer como aplicadas. O status local e remoto precisa coincidir.
 

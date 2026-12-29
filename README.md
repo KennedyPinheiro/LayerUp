@@ -18,7 +18,7 @@ Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas
 
 O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil, histórico de pedidos e comprovantes de aceite legal usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado, formas de pagamento, catálogo, imagens e aceites legais. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
 
-O cadastro e cada tentativa de login exigem aceite explícito dos Termos de Uso e do Aviso de Privacidade. A versão, data, conta e origem do aceite são registradas na tabela `aceites_documentos`. As páginas legais estão em `/termos-de-uso` e `/privacidade`; confirme as informações dos fornecedores, regiões de processamento e prazos de retenção antes da operação pública.
+O cadastro exige aceite explícito dos Termos de Uso e do Aviso de Privacidade. Os documentos abrem em modais no cadastro e no rodapé. A versão, data, conta e origem do aceite são registradas na tabela `aceites_documentos`; o login de uma conta existente não exige novo aceite. Confirme as informações dos fornecedores, regiões de processamento e prazos de retenção antes da operação pública.
 
 O inventário inicial e a lista de controles pendentes estão em [`docs/privacidade-seguranca-controles.md`](docs/privacidade-seguranca-controles.md). A implementação técnica não equivale a certificação ISO nem substitui a validação jurídica dos documentos.
 
@@ -31,8 +31,9 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 | Chave | Dados |
 | --- | --- |
 | `layerup-carrinho` | Itens, quantidades e cores até o checkout |
+| `layerup-tema` | Preferência de tema claro ou escuro |
 | `layerup-vendedor-produtos` | Cache e dados de demonstração legados |
-| `layerup-favoritos` | Cache e migração de favoritos antigos para a conta autenticada |
+| `layerup-favorito-pendente` | Ação de favoritar aguardando a autenticação, mantida apenas na sessão atual |
 | `layerup-avaliacoes` | Chave legada; novas avaliações vão ao Supabase |
 | `layerup-pedidos` | Chave legada; novos pedidos vão ao Supabase |
 | `layerup-encomendas-personalizadas` | Chave legada; novas solicitações vão ao Supabase |
@@ -42,6 +43,7 @@ O carrinho e as telas de produto usam ilustrações locais de demonstração. Up
 | Rota | Conteúdo |
 | --- | --- |
 | `/` | Loja e catálogo |
+| `/busca?q=termo` | Resultados com filtros de categoria e preço e ordenação |
 | `/produto/[id]` | Detalhe do produto |
 | `/carrinho` | Carrinho e registro do pedido |
 | `/minha-conta` | Perfil do comprador e histórico de pedidos |
