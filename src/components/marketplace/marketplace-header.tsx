@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AppsRounded from "@mui/icons-material/AppsRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
@@ -80,6 +80,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   const [isSeller, setIsSeller] = useState(false);
   const [userMenuAnchor, setUserMenuAnchor] = useState<HTMLElement | null>(null);
   const userMenuPaper = useRef<HTMLDivElement | null>(null);
+  const userMenuCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [fallbackCatalog, setFallbackCatalog] = useState<Product[]>(produtos);
   const [searchOpen, setSearchOpen] = useState(false);
   const categoryMenuOpen = Boolean(categoryAnchor);
@@ -163,16 +164,22 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
   }, []);
 
   const abrirMenuUsuario = (anchor: HTMLElement) => {
+    if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
+    userMenuCloseTimer.current = null;
     setUserMenuAnchor(anchor);
   };
 
-  const fecharMenuSePonteiroSaiu = (event: PointerEvent<HTMLElement>) => {
-    const { clientX, clientY } = event;
-    requestAnimationFrame(() => {
-      const destino = document.elementFromPoint(clientX, clientY);
-      if (destino && (userMenuAnchor?.contains(destino) || userMenuPaper.current?.contains(destino))) return;
+  const cancelarFechamentoMenuUsuario = () => {
+    if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
+    userMenuCloseTimer.current = null;
+  };
+
+  const agendarFechamentoMenuUsuario = () => {
+    cancelarFechamentoMenuUsuario();
+    userMenuCloseTimer.current = setTimeout(() => {
+      userMenuCloseTimer.current = null;
       setUserMenuAnchor(null);
-    });
+    }, 500);
   };
 
   const sairDaConta = async () => {
@@ -243,7 +250,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
             <Badge badgeContent={itemCount} color="primary"><ShoppingBagOutlined fontSize="small" /></Badge>
           </IconButton>
         </Stack>
-        <Button color="inherit" aria-haspopup={nomeUsuario ? "menu" : undefined} aria-expanded={Boolean(userMenuAnchor)} onPointerEnter={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onPointerLeave={fecharMenuSePonteiroSaiu} onFocus={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onClick={(event) => { if (!nomeUsuario) setAuthOpen(true); else if (userMenuAnchor) setUserMenuAnchor(null); else abrirMenuUsuario(event.currentTarget); }} sx={{ gridColumn: 4, gridRow: 1, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
+        <Button color="inherit" aria-haspopup={nomeUsuario ? "menu" : undefined} aria-expanded={Boolean(userMenuAnchor)} onPointerEnter={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onPointerLeave={agendarFechamentoMenuUsuario} onFocus={(event) => { if (nomeUsuario) abrirMenuUsuario(event.currentTarget); }} onClick={(event) => { if (!nomeUsuario) setAuthOpen(true); else if (userMenuAnchor) { cancelarFechamentoMenuUsuario(); setUserMenuAnchor(null); } else abrirMenuUsuario(event.currentTarget); }} sx={{ gridColumn: 4, gridRow: 1, px: { xs: 0, md: 1 }, minWidth: { xs: 34, md: 190 }, justifySelf: "end", justifyContent: "flex-start", textAlign: "left", display: "flex", gap: 1 }}>
           <Avatar src={fotoUsuario || undefined} alt={nomeUsuario ? `Foto de ${nomeUsuario}` : "Conta LayerUp"} sx={{ width: 34, height: 34, bgcolor: "secondary.main", color: "primary.main", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{nomeUsuario?.slice(0, 1).toUpperCase() ?? "L"}</Avatar>
           <Box sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.15 }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Olá, {nomeUsuario ?? "visitante"}</Typography>
@@ -259,7 +266,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo }: Ma
         sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}
       >
         <ClickAwayListener onClickAway={() => setUserMenuAnchor(null)}>
-          <Paper ref={userMenuPaper} onPointerLeave={fecharMenuSePonteiroSaiu} sx={{ width: 230, mt: .5, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden", boxShadow: "0 16px 42px rgba(37,25,58,.18)" }}>
+          <Paper ref={userMenuPaper} onPointerEnter={cancelarFechamentoMenuUsuario} onPointerLeave={agendarFechamentoMenuUsuario} sx={{ width: 230, mt: .5, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden", boxShadow: "0 16px 42px rgba(37,25,58,.18)" }}>
             <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
               <Typography variant="body2" sx={{ fontWeight: 800 }}>{nomeUsuario}</Typography>
               <Typography variant="caption" color="text.secondary">{isAdmin ? "Administrador" : isSeller ? "Vendedor" : "Minha conta LayerUp"}</Typography>

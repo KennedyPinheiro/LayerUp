@@ -205,7 +205,7 @@ export default function CartView() {
         </Stack>
 
         {linhas.length === 0 ? (
-          <Paper variant="outlined" sx={{ py: { xs: 6, sm: 9 }, px: 2, borderRadius: 4, textAlign: "center", borderStyle: "dashed" }}>
+          <Paper variant="outlined" sx={{ py: { xs: 6, sm: 9 }, px: 2, borderRadius: { xs: 2.5, sm: 3 }, textAlign: "center", borderStyle: "dashed" }}>
             <Box sx={{ width: 58, height: 58, display: "grid", placeItems: "center", mx: "auto", borderRadius: 3, bgcolor: "secondary.main", color: "primary.main" }}><ShoppingBagOutlined sx={{ fontSize: 28 }} /></Box>
             <Typography variant="h5" sx={{ mt: 2, fontWeight: 800 }}>Seu carrinho está vazio</Typography><Typography color="text.secondary" sx={{ mt: .7 }}>Explore a loja e encontre uma peça para levar com você.</Typography>
             <Button component={Link} href="/#catalogo" variant="contained" endIcon={<ArrowForwardRounded />} sx={{ mt: 2.5, borderRadius: 3 }}>Ver produtos</Button>
@@ -214,7 +214,7 @@ export default function CartView() {
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 360px" }, alignItems: "start", gap: { xs: 2, sm: 3 } }}>
             <ScrollReveal>
               <Stack spacing={1.5}>
-                <Paper variant="outlined" sx={{ px: { xs: 1.2, sm: 2 }, py: 1, borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
+                <Paper variant="outlined" sx={{ px: { xs: 1.2, sm: 2 }, py: 1, borderRadius: { xs: 2, sm: 2.5 }, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
                   <Stack direction="row" sx={{ alignItems: "center", minWidth: 0 }}>
                     <Checkbox checked={allSelected} indeterminate={someSelected} onChange={(event) => setSelectedKeys(event.target.checked ? new Set(linhas.map((item) => item.key)) : new Set())} slotProps={{ input: { "aria-label": "Selecionar todos os produtos" } }} />
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedLines.length} de {linhas.length} produtos selecionados</Typography>
@@ -226,7 +226,7 @@ export default function CartView() {
             </ScrollReveal>
 
             <ScrollReveal>
-              <Paper variant="outlined" sx={{ p: { xs: 2.2, sm: 2.6 }, borderRadius: 4, position: { lg: "sticky" }, top: { lg: 150 } }}>
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.4 }, borderRadius: { xs: 2.5, sm: 3 }, position: { lg: "sticky" }, top: { lg: 150 } }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-.03em" }}>Resumo da seleção</Typography>
                 <Stack spacing={1.35} sx={{ mt: 2 }}>
                   <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">Produtos selecionados</Typography><Typography variant="body2" sx={{ fontWeight: 650 }}>{selectedLines.reduce((sum, item) => sum + item.quantity, 0)}</Typography></Stack>
@@ -237,7 +237,7 @@ export default function CartView() {
                 <Box sx={{ borderTop: 1, borderColor: "divider", my: 2.2 }} />
                 <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}><Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.04em" }}>{moeda(subtotal)}</Typography></Stack>
                 <Button fullWidth variant="contained" size="large" endIcon={<ArrowForwardRounded />} disabled={!selectedLines.length} onClick={() => setCheckoutOpen(true)} sx={{ mt: 2.3, borderRadius: 3, minHeight: 48 }}>Revisar compra</Button>
-                <Stack direction="row" spacing={1} sx={{ mt: 1.6, alignItems: "flex-start", p: 1.4, borderRadius: 2.5, bgcolor: "action.hover" }}><LocalShippingOutlined sx={{ fontSize: 18, color: "primary.main", mt: .1 }} /><Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>O pagamento é presencial na retirada ou entrega. Você pode informar ao vendedor como pretende pagar.</Typography></Stack>
+                <Stack direction="row" spacing={1} sx={{ mt: 1.6, alignItems: "flex-start", p: 1.3, borderRadius: 2, bgcolor: "action.hover" }}><LocalShippingOutlined sx={{ fontSize: 18, color: "primary.main", mt: .1 }} /><Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>O pagamento é presencial na retirada ou entrega. Você pode informar ao vendedor como pretende pagar.</Typography></Stack>
               </Paper>
             </ScrollReveal>
           </Box>
@@ -245,12 +245,15 @@ export default function CartView() {
       </Container>
       <MarketplaceFooter />
 
-      <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirme seu pedido</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Confira os itens e valores. A forma de pagamento será informada à equipe e combinada presencialmente.</Typography>
+      <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm" scroll="paper" slotProps={{ paper: { sx: { mx: { xs: 1.5, sm: 2 }, width: { xs: "calc(100% - 24px)", sm: "100%" }, borderRadius: { xs: 2.5, sm: 2.75 }, overflow: "hidden" } } }}>
+        <DialogTitle component="div" sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2.2, borderBottom: 1, borderColor: "divider", bgcolor: "action.hover" }}>
+          <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".1em" }}>REVISÃO DA COMPRA</Typography>
+          <Typography variant="h5" sx={{ mt: .15, fontWeight: 820, letterSpacing: "-.035em" }}>Confirme seu pedido</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: .45 }}>Revise os itens, a entrega e a forma de pagamento.</Typography>
+        </DialogTitle>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 3.5 }, pt: 2.2, pb: 2.5 }}>
           <Stack spacing={1} sx={{ mb: 2 }}>
-            {selectedLines.map((item) => <Paper key={item.key} variant="outlined" sx={{ p: 1.5, borderRadius: 2.5 }}>
+            {selectedLines.map((item) => <Paper key={item.key} variant="outlined" sx={{ p: { xs: 1.25, sm: 1.5 }, borderRadius: 2 }}>
               <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1.5, alignItems: "flex-start" }}>
                 <Box sx={{ minWidth: 0 }}><Typography variant="body2" sx={{ fontWeight: 750 }}>{item.produto.nome}</Typography>{item.color && <Typography variant="caption" color="text.secondary">Cor: {item.color} · </Typography>}<Typography variant="caption" color="text.secondary">{item.quantity} × {moeda(item.preco)}</Typography></Box>
                 <Typography variant="body2" sx={{ flexShrink: 0 , fontWeight: 800}}>{moeda(item.preco * item.quantity)}</Typography>
@@ -258,6 +261,7 @@ export default function CartView() {
             </Paper>)}
           </Stack>
           <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", borderTop: 1, borderColor: "divider", pt: 1.5, mb: 2 }}><Typography variant="subtitle1" sx={{ fontWeight: 750 }}>Total</Typography><Typography variant="h5" sx={{ fontWeight: 850 }}>{moeda(subtotal)}</Typography></Stack>
+          <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2.25 }}>
           <Stack spacing={1.5}>
             <TextField select fullWidth label="Retirada ou entrega" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}>
               <MenuItem value="combinar">Quero combinar com a loja</MenuItem><MenuItem value="retirada">Retirada presencial</MenuItem><MenuItem value="entrega">Entrega a combinar</MenuItem>
@@ -266,14 +270,15 @@ export default function CartView() {
               <MenuItem value="a_combinar">Ainda vou combinar</MenuItem><MenuItem value="pix">Pix</MenuItem><MenuItem value="dinheiro">Dinheiro</MenuItem><MenuItem value="cartao_debito">Cartão de débito</MenuItem><MenuItem value="cartao_credito">Cartão de crédito</MenuItem>
             </TextField>
           </Stack>
+          </Paper>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setCheckoutOpen(false)} color="inherit">Voltar ao carrinho</Button><Button variant="contained" onClick={revisarPedido}>Confirmar pedido</Button></DialogActions>
+        <DialogActions sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2, borderTop: 1, borderColor: "divider", gap: .8, flexWrap: "wrap" }}><Button onClick={() => setCheckoutOpen(false)} color="inherit">Voltar ao carrinho</Button><Button variant="contained" onClick={revisarPedido} sx={{ minHeight: 42, px: 2.2 }}>Confirmar pedido</Button></DialogActions>
       </Dialog>
 
-      <Dialog open={removeDialogOpen} onClose={() => setRemoveDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>{itemsToRemove.length > 1 ? "Remover produtos selecionados?" : "Remover produto do carrinho?"}</DialogTitle>
-        <DialogContent><Typography variant="body2" color="text.secondary">{itemsToRemove.length > 1 ? `Você vai remover ${itemsToRemove.length} itens selecionados do carrinho.` : `A quantidade de ${linhas.find((item) => item.key === chaveItem(itemsToRemove[0] ?? { productId: -1 }))?.produto.nome ?? "este produto"} chegará a zero e será removida do carrinho.`}</Typography></DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setRemoveDialogOpen(false)} color="inherit">Manter no carrinho</Button><Button variant="contained" color="error" onClick={confirmRemoval}>Remover</Button></DialogActions>
+      <Dialog open={removeDialogOpen} onClose={() => setRemoveDialogOpen(false)} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { mx: 1.5, width: "calc(100% - 24px)", borderRadius: { xs: 2.5, sm: 2.75 }, overflow: "hidden" } } }}>
+        <DialogTitle sx={{ px: 2.7, py: 2.2, fontWeight: 800 }}>{itemsToRemove.length > 1 ? "Remover produtos selecionados?" : "Remover produto do carrinho?"}</DialogTitle>
+        <DialogContent sx={{ px: 2.7, pb: 2.5 }}><Typography variant="body2" color="text.secondary">{itemsToRemove.length > 1 ? `Você vai remover ${itemsToRemove.length} itens selecionados do carrinho.` : `A quantidade de ${linhas.find((item) => item.key === chaveItem(itemsToRemove[0] ?? { productId: -1 }))?.produto.nome ?? "este produto"} chegará a zero e será removida do carrinho.`}</Typography></DialogContent>
+        <DialogActions sx={{ px: 2.7, py: 1.8, borderTop: 1, borderColor: "divider" }}><Button onClick={() => setRemoveDialogOpen(false)} color="inherit">Manter no carrinho</Button><Button variant="contained" color="error" onClick={confirmRemoval}>Remover</Button></DialogActions>
       </Dialog>
 
       <AuthDialog open={authOpen} onClose={() => { setAuthOpen(false); sessionStorage.removeItem(PENDING_CHECKOUT_KEY); }} onAuthenticated={retomarCheckout} description="Entre ou crie sua conta para continuar a compra. Seus itens e preferências serão mantidos." />

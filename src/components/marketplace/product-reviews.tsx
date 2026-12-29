@@ -25,6 +25,7 @@ import AuthDialog from "./auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useToast } from "@/components/ui/toast-provider";
 import { urlImagemProduto } from "@/lib/product-images";
+import { reviewIntentKey } from "@/lib/review-intent";
 
 const REVIEW_BUCKET = "avaliacoes";
 const MAX_MEDIA_FILES = 4;
@@ -32,8 +33,6 @@ const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 
 type PublicReview = { id: number; produto_id: number; nota: number; comentario: string; anonima?: boolean; midias?: string[] | null; variante?: string | null; criado_em: string };
 type ReviewItem = { nome: string; data: string; avaliacao: number; comentario: string; midias: string[]; variante: string | null };
-const reviewIntentKey = (productId: number) => `layerup-review-pendente:${productId}`;
-
 function publicMediaUrl(path: string) {
   const supabase = getSupabaseBrowserClient();
   return supabase?.storage.from(REVIEW_BUCKET).getPublicUrl(path).data.publicUrl ?? "";
@@ -113,22 +112,6 @@ export default function ProductReviews({ produto }: { produto: Product }) {
     })();
     return () => { active = false; };
   }, [carregarAvaliacoes, produto.id]);
-
-  const iniciarAvaliacao = async () => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      showToast("error", "Não foi possível conectar ao Supabase.");
-      return;
-    }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await carregarAvaliacoes();
-      setDialogOpen(true);
-      return;
-    }
-    sessionStorage.setItem(reviewIntentKey(produto.id), "1");
-    setAuthOpen(true);
-  };
 
   const adicionarArquivos = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.currentTarget.files ?? []);
@@ -227,9 +210,9 @@ export default function ProductReviews({ produto }: { produto: Product }) {
         <Rating value={media} precision={0.1} readOnly size="small" />
         <Typography variant="caption" color="text.secondary">Média das avaliações</Typography>
       </Stack>
-      <Button fullWidth variant="contained" onClick={() => void iniciarAvaliacao()} sx={{ mb: 2, borderRadius: 2, minHeight: 44 }}>Avaliar produto</Button>
-      <Divider />
+      <Divider sx={{ mt: 2 }} />
       <Stack divider={<Divider flexItem />}>
+        {!avaliacoes.length && <Typography variant="body2" color="text.secondary" sx={{ py: 2.5, textAlign: "center" }}>Este produto ainda não tem avaliações.</Typography>}
         {avaliacoes.map((avaliacao, index) => (
           <Box key={`${avaliacao.nome}-${avaliacao.data}-${index}`} sx={{ py: 2, minWidth: 0 }}>
             <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>

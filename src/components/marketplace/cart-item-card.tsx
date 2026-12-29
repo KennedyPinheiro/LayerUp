@@ -30,10 +30,10 @@ export default function CartItemCard({ produto, quantidade, cor, selecionado, on
   const preco = produto.precoDesconto ?? produto.preco;
 
   return (
-    <Card variant="outlined" sx={{ p: { xs: 1.2, sm: 1.7 }, borderRadius: 3.5, borderColor: selecionado ? "primary.main" : "divider", transition: "border-color .2s, box-shadow .2s", boxShadow: selecionado ? "0 0 0 1px rgba(108, 76, 160, .16)" : "none" }}>
+    <Card variant="outlined" sx={{ p: { xs: 1.2, sm: 1.7 }, borderRadius: { xs: 2.25, sm: 2.5 }, borderColor: selecionado ? "primary.main" : "divider", transition: "border-color .2s, box-shadow .2s", boxShadow: selecionado ? "0 0 0 1px rgba(108, 76, 160, .16)" : "none" }}>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "38px 68px minmax(0, 1fr)", sm: "42px 96px minmax(0, 1fr)" }, alignItems: "center", gap: { xs: 1, sm: 1.8 } }}>
         <Checkbox checked={selecionado} onChange={(event) => onSelecionar(event.target.checked)} slotProps={{ input: { "aria-label": `Selecionar ${produto.nome}` } }} sx={{ p: .5 }} />
-        <Box sx={{ width: "100%", aspectRatio: "1", borderRadius: 2.5, overflow: "hidden", bgcolor: "action.hover" }}>{produto.imagens?.[0] ? <Box component="img" src={urlImagemProduto(produto.imagens[0])} alt={produto.nome} sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ProductArt kind={produto.kind} variant="mini" />}</Box>
+        <Box sx={{ width: "100%", aspectRatio: "1", borderRadius: 2, overflow: "hidden", bgcolor: "action.hover" }}>{produto.imagens?.[0] ? <Box component="img" src={urlImagemProduto(produto.imagens[0])} alt={produto.nome} sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ProductArt kind={produto.kind} variant="mini" />}</Box>
         <Box sx={{ minWidth: 0, py: .2 }}>
           <Typography variant="caption" color="text.secondary">{produto.categoria}</Typography>
           <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.3, overflowWrap: "anywhere" }}>{produto.nome}</Typography>

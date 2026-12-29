@@ -33,6 +33,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { produtos } from "@/lib/products";
 import { useToast } from "@/components/ui/toast-provider";
 import { useFavorites } from "./favorites-provider";
+import { reviewIntentKey } from "@/lib/review-intent";
 
 type Section = "dados" | "compras" | "favoritos" | "avaliacoes";
 type SavedReview = { productId: number; rating: number; comment: string; date: string };
@@ -122,11 +123,13 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
         });
         void (async () => {
           const { data: orderRows, error } = await supabase.from("pedidos").select("id,codigo,status,forma_entrega,forma_pagamento,valor_total,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
-          if (error || !orderRows) return;
+          if (error || !orderRows || !active) return;
           const ids = orderRows.map((order: { id: string }) => order.id);
           const { data: itemRows } = ids.length
             ? await supabase.from("itens_pedido").select("pedido_id,produto_id,nome_produto,cor,quantidade,preco_unitario").in("pedido_id", ids)
             : { data: [] };
+          const { data: reviewRows } = await supabase.from("avaliacoes").select("produto_id,nota,comentario,criado_em").eq("comprador_id", current.id).order("criado_em", { ascending: false });
+          if (!active) return;
           setOrders(orderRows.map((order: { id: string; codigo: string; status: string; forma_entrega: string; forma_pagamento: string; valor_total: number; criado_em: string }) => ({
             id: order.codigo,
             usuarioId: current.id,
@@ -137,6 +140,7 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
             pagamento: order.forma_pagamento,
             itens: (itemRows ?? []).filter((item: { pedido_id: string }) => item.pedido_id === order.id).map((item: { produto_id: number | null; nome_produto: string; quantidade: number; cor: string; preco_unitario: number }) => ({ productId: Number(item.produto_id), quantity: Number(item.quantidade), color: item.cor, nomeProduto: item.nome_produto, precoUnitario: Number(item.preco_unitario) })),
           })));
+          setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
         })();
       }
     };
@@ -152,6 +156,17 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
     (orderFilter === "aguardando" && order.status === "aguardando_confirmacao") ||
     order.status === orderFilter
   ));
+  const reviewedProductIds = new Set(reviews.map((review) => review.productId));
+
+  const abrirAvaliacaoDoPedido = (productId: number) => {
+    try {
+      sessionStorage.setItem(reviewIntentKey(productId), "1");
+    } catch {
+      showToast("error", "Não foi possível iniciar a avaliação neste navegador.");
+      return;
+    }
+    router.push(`/produto/${productId}#avaliacoes`);
+  };
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -288,35 +303,35 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
       <MarketplaceHeader busca="" onBuscaChange={() => undefined} />
-      <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.5, sm: 3, md: 4, lg: 5, xl: 7 }, py: { xs: 2.5, sm: 4 } }}>
-        <Paper elevation={0} sx={{ position: "relative", overflow: "hidden", mb: { xs: 2.5, sm: 4 }, p: { xs: 2.5, sm: 3.5, lg: 4.5 }, borderRadius: { xs: 3, sm: 3.5, lg: 4 }, border: 1, borderColor: "divider", color: "#fff", bgcolor: "#302443" }}>
+      <Container maxWidth={false} sx={{ boxSizing: "border-box", flex: 1, width: "100%", minWidth: 0, px: { xs: 1, sm: 3, md: 4, lg: 5, xl: 7 }, py: { xs: 1.5, sm: 3, lg: 4 } }}>
+        <Paper elevation={0} sx={{ position: "relative", overflow: "hidden", mb: { xs: 2.5, sm: 4 }, p: { xs: 2, sm: 3, lg: 4 }, borderRadius: { xs: 2.5, sm: 3 }, border: 1, borderColor: "divider", color: "#fff", bgcolor: "#302443" }}>
           <Stack direction={{ xs: "column", sm: "row" }} sx={{ position: "relative", zIndex: 1, alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "space-between", gap: 2 }}>
             <Box><Typography variant="overline" sx={{ color: "#d7c7ff", fontWeight: 800, letterSpacing: ".12em" }}>SUA ÁREA LAYERUP</Typography><Typography variant="h1" sx={{ color: "#fff", fontSize: { xs: "2rem", sm: "2.5rem" }, fontWeight: 850, lineHeight: 1.08, letterSpacing: "-.055em" }}>Minha conta</Typography><Typography variant="body2" sx={{ color: "rgba(255,255,255,.74)", mt: .7 }}>Acompanhe seus pedidos e gerencie seus dados.</Typography></Box>
-            {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>{["vendedor", "admin"].includes(String(user.app_metadata?.tipo_perfil)) && <Button component={Link} href="/painel-vendedor" variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} sx={{ minHeight: 42, color: (theme) => theme.palette.mode === "light" ? "#281d3c" : "#fff", fontWeight: 750, flexShrink: 0, "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2, minHeight: 42, flexShrink: 0, borderColor: "rgba(255,255,255,.35)", color: "#fff", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Sair</Button></Stack>}
+            {user && <Stack direction="row" spacing={.8} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", width: { xs: "100%", sm: "auto" } }}>{["vendedor", "admin"].includes(String(user.app_metadata?.tipo_perfil)) && <Button component={Link} href="/painel-vendedor" variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} sx={{ minHeight: 42, color: (theme) => theme.palette.mode === "light" ? "#281d3c" : "#fff", fontWeight: 750, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Painel vendedor</Button>}<Button onClick={signOut} variant="outlined" color="inherit" startIcon={<LogoutRounded />} sx={{ borderRadius: 2, minHeight: 42, flex: { xs: "1 1 auto", sm: "0 0 auto" }, borderColor: "rgba(255,255,255,.35)", color: "#fff", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Sair</Button></Stack>}
           </Stack>
         </Paper>
 
         {user ? (
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "250px minmax(0, 1fr)" }, gap: { xs: 2, sm: 3 }, alignItems: "start" }}>
-            <Paper variant="outlined" sx={{ p: { xs: 1.7, sm: 2 }, borderRadius: 2.75, position: { md: "sticky" }, top: { md: 104 }, boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
-              <Stack direction="row" spacing={1.4} sx={{ alignItems: "center", px: 1, py: 1.5, mb: 1.2 }}>
-                <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
+          <Box sx={{ boxSizing: "border-box", display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "250px minmax(0, 1fr)" }, gap: { xs: 1.2, sm: 2.5, lg: 3 }, alignItems: "start", minWidth: 0, width: "100%" }}>
+            <Paper variant="outlined" sx={{ p: { xs: 1, sm: 1.7 }, borderRadius: { xs: 2, sm: 2.5 }, position: { lg: "sticky" }, top: { lg: 104 }, minWidth: 0, overflow: "hidden", boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
+              <Stack direction="row" spacing={1.2} sx={{ alignItems: "center", px: { xs: .5, sm: 1 }, py: { xs: .8, sm: 1.5 }, mb: { xs: .8, sm: 1.2 }, minWidth: 0 }}>
+                <Avatar src={fotoUrl || undefined} alt={displayName} sx={{ width: { xs: 38, sm: 40 }, height: { xs: 38, sm: 40 }, flexShrink: 0, bgcolor: "secondary.main", color: "primary.main", fontWeight: 800 }}>{displayName.slice(0, 1).toUpperCase()}</Avatar>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="body2" noWrap sx={{ fontWeight: 800 }}>{displayName}</Typography>
                   <Typography variant="caption" color="text.secondary" noWrap>{user.email}</Typography>
                 </Box>
               </Stack>
               <Divider sx={{ mb: 1.3 }} />
-              <Box component="nav" aria-label="Seções da conta" sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: .75, width: "100%", minWidth: 0, overflowX: { xs: "auto", md: "visible" }, pb: { xs: .5, md: 0 }, scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+              <Box component="nav" aria-label="Seções da conta" sx={{ display: { xs: "grid", sm: "flex" }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))" }, flexDirection: { sm: "row", lg: "column" }, gap: { xs: .5, sm: .75 }, width: "100%", minWidth: 0, overflowX: { xs: "hidden", sm: "auto", lg: "visible" }, pb: { xs: 0, sm: .5, lg: 0 }, scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
                 {sections.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ width: { xs: "auto", md: "100%" }, minWidth: { xs: 138, md: 0 }, flexShrink: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 2, px: 1.35, py: 1.2, minHeight: 46, bgcolor: section === id ? "action.hover" : "transparent", fontWeight: section === id ? 800 : 600, whiteSpace: "nowrap", lineHeight: 1.35, "& .MuiButton-startIcon": { mr: 1 } }}>{label}</Button>
+                  <Button key={id} onClick={() => setSection(id)} color={section === id ? "primary" : "inherit"} startIcon={<Icon fontSize="small" />} sx={{ boxSizing: "border-box", width: { xs: "100%", sm: "auto", lg: "100%" }, minWidth: { xs: 0, sm: 138, lg: 0 }, flexShrink: 0, justifyContent: "flex-start", textAlign: "left", borderRadius: 1.8, px: { xs: .8, sm: 1.35 }, py: { xs: .8, sm: 1.1 }, minHeight: { xs: 42, sm: 44 }, bgcolor: section === id ? "action.hover" : "transparent", fontSize: { xs: ".75rem", sm: ".875rem" }, fontWeight: section === id ? 800 : 600, whiteSpace: { xs: "normal", sm: "nowrap" }, lineHeight: 1.3, "& .MuiButton-startIcon": { mr: { xs: .6, sm: 1 } } }}>{label}</Button>
                 ))}
               </Box>
             </Paper>
 
-            <Paper variant="outlined" sx={{ p: { xs: 2.4, sm: 3, lg: 4 }, borderRadius: 2.75, minHeight: 430, boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
-              {section === "dados" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 3, lg: 4 }, alignItems: "start" }}>
-                <Box component="form" onSubmit={saveProfile}>
+            <Paper variant="outlined" sx={{ boxSizing: "border-box", width: "100%", p: { xs: 1.5, sm: 2.5, lg: 3 }, borderRadius: { xs: 2, sm: 2.5 }, minHeight: { xs: 0, sm: 430 }, minWidth: 0, overflow: "hidden", boxShadow: "0 8px 28px rgba(42,30,64,.035)" }}>
+              {section === "dados" && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 2.5, lg: 3 }, alignItems: "start", minWidth: 0 }}>
+                <Box component="form" onSubmit={saveProfile} sx={{ minWidth: 0, width: "100%" }}>
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Dados da conta</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>Mantenha suas informações atualizadas para facilitar o contato sobre pedidos e entregas.</Typography>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 3, p: { xs: 1.8, sm: 2 }, border: 1, borderColor: "divider", borderRadius: 2.5, maxWidth: 780 }}>
@@ -333,7 +348,7 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                     </Stack>
                   </Box>
                 </Stack>
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, maxWidth: 780 }}>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 1.5, sm: 2 }, width: "100%", maxWidth: 780, minWidth: 0 }}>
                   <TextField label="Nome completo" value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="name" fullWidth />
                   <TextField label="E-mail" value={user.email ?? ""} disabled fullWidth helperText="O e-mail de acesso não pode ser alterado aqui." />
                   <TextField label="Telefone / WhatsApp" type="tel" value={telefone} onChange={(event) => setTelefone(formatarTelefone(event.target.value))} autoComplete="tel-national" slotProps={{ htmlInput: { inputMode: "tel", maxLength: 15 } }} placeholder="(11) 99999-9999" fullWidth />
@@ -341,10 +356,10 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                 <Button type="submit" variant="contained" disabled={saving} startIcon={<SaveOutlined />} sx={{ mt: 2.5, borderRadius: 2.5, minHeight: 44, px: 2.5 }}>{saving ? "Salvando..." : "Salvar alterações"}</Button>
                 </Box>
 
-                <Box component="form" onSubmit={changePassword} sx={{ minWidth: 0, pt: { xs: 3, md: 0 }, borderTop: { xs: 1, md: 0 }, borderColor: "divider" }}>
+                <Box component="form" onSubmit={changePassword} sx={{ minWidth: 0, width: "100%", pt: { xs: 2.5, lg: 0 }, borderTop: { xs: 1, lg: 0 }, borderColor: "divider" }}>
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Segurança da conta</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 2.5 }}>Informe sua senha atual e escolha uma nova senha com pelo menos 8 caracteres.</Typography>
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2, maxWidth: 780 }}>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 1.5, sm: 2 }, width: "100%", maxWidth: 780, minWidth: 0 }}>
                   <TextField label="Senha atual" type="password" value={senhaAtual} onChange={(event) => setSenhaAtual(event.target.value)} autoComplete="current-password" required fullWidth />
                   <Box sx={{ display: { xs: "none", sm: "block" } }} />
                   <TextField label="Nova senha" type="password" value={senhaNova} onChange={(event) => setSenhaNova(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 8 } }} required fullWidth />
@@ -361,7 +376,9 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                   {[{ id: "todos", label: "Todos" }, { id: "aguardando", label: "Aguardando" }, { id: "em_producao", label: "Em produção" }, { id: "concluido", label: "Concluídos" }].map(({ id, label }) => <Chip key={id} label={label} onClick={() => setOrderFilter(id)} variant={orderFilter === id ? "filled" : "outlined"} color={orderFilter === id ? "primary" : "default"} sx={{ justifyContent: "center", fontWeight: 700, cursor: "pointer" }} />)}
                 </Box>
                 {userOrders.length ? <Stack spacing={1.5}>
-                  {userOrders.map((order) => <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.8, sm: 2.2 }, borderRadius: 2.75, overflow: "hidden" }}>
+                  {userOrders.map((order) => {
+                    const reviewItems = [...new Map(order.itens.filter((item) => item.productId > 0 && !reviewedProductIds.has(item.productId)).map((item) => [item.productId, item])).values()];
+                    return <Paper key={order.id} variant="outlined" sx={{ p: { xs: 1.4, sm: 2 }, borderRadius: { xs: 2.25, sm: 2.5 }, overflow: "hidden", minWidth: 0 }}>
                     <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.2, mb: 1.5 }}>
                       <Box><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Pedido {order.id}</Typography><Typography variant="caption" color="text.secondary">{new Date(order.data).toLocaleDateString("pt-BR")} · pagamento presencial · {paymentLabels[order.pagamento ?? ""] ?? "forma a combinar"}</Typography></Box>
                       <Chip size="small" color={order.status === "concluido" ? "success" : "primary"} label={order.status.replaceAll("_", " ")} sx={{ alignSelf: { xs: "flex-start", sm: "center" }, textTransform: "capitalize", fontWeight: 700 }} />
@@ -371,11 +388,22 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                         const product = catalogo.find((candidate) => candidate.id === item.productId);
                         const name = item.nomeProduto ?? product?.nome;
                         const unitPrice = item.precoUnitario ?? (product ? product.precoDesconto ?? product.preco : undefined);
-                        return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary">{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
+                        return name && unitPrice !== undefined ? <Stack key={`${item.productId}-${item.color ?? ""}`} direction="row" sx={{ justifyContent: "space-between", gap: 1 }}><Typography variant="body2" color="text.secondary" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{item.quantity} × {name}{item.color ? ` · ${item.color}` : ""}</Typography><Typography variant="body2" sx={{ flexShrink: 0, fontWeight: 700 }}>R$ {(unitPrice * item.quantity).toFixed(2).replace(".", ",")}</Typography></Stack> : null;
                       })}
                     </Stack>
-                    <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}><Typography variant="body2" color="text.secondary">Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" sx={{ fontWeight: 850 }}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
-                  </Paper>)}
+                    {order.status === "concluido" && reviewItems.length > 0 && <Paper variant="outlined" sx={{ mt: 1.5, p: { xs: 1.2, sm: 1.5 }, borderRadius: 2, borderColor: "primary.light", bgcolor: "action.hover" }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Como foi sua experiência?</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .2, mb: .8 }}>Avalie os produtos deste pedido concluído.</Typography>
+                      <Stack spacing={.5}>
+                        {reviewItems.map((item) => <Stack key={item.productId} direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, minWidth: 0 }}>
+                          <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: "anywhere", fontWeight: 650 }}>{item.nomeProduto ?? catalogo.find((product) => product.id === item.productId)?.nome ?? "Produto"}{item.color ? ` · ${item.color}` : ""}</Typography>
+                          <Button size="small" variant="contained" startIcon={<RateReviewOutlined />} onClick={() => abrirAvaliacaoDoPedido(item.productId)} sx={{ flexShrink: 0, minHeight: 36 }}>Avaliar</Button>
+                        </Stack>)}
+                      </Stack>
+                    </Paper>}
+                    <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { sm: "center" }, gap: .5, mt: 1.5 }}><Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>Retirada / entrega: {order.entrega}</Typography><Typography variant="subtitle2" sx={{ fontWeight: 850 }}>Total R$ {order.total.toFixed(2).replace(".", ",")}</Typography></Stack>
+                  </Paper>;
+                  })}
                 </Stack> : <Box sx={{ py: { xs: 5, sm: 8 }, px: { xs: 1.5, sm: 2 }, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 2.75 }}>
                   <Inventory2Outlined sx={{ fontSize: 42, color: "primary.main", mb: 1 }} />
                   <Typography variant="h6" sx={{ fontWeight: 800 }}>Suas compras aparecerão aqui</Typography>
@@ -388,7 +416,7 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                 <Typography variant="h5" sx={{ fontWeight: 820, letterSpacing: "-.035em" }}>Favoritos</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 3 }}>{favoritesProducts.length} {favoritesProducts.length === 1 ? "produto salvo" : "produtos salvos"} para ver depois.</Typography>
                 {favoritesProducts.length ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1.2, sm: 2 } }}>
-                  {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: 2.75 }}>
+                  {favoritesProducts.map((product) => <Paper key={product.id} variant="outlined" sx={{ overflow: "hidden", borderRadius: { xs: 2.25, sm: 2.5 }, minWidth: 0 }}>
                     <Link href={`/produto/${product.id}`} style={{ color: "inherit", textDecoration: "none", display: "block", padding: 8 }}>{product.imagens?.[0] ? <Box component="img" src={urlImagemProduto(product.imagens[0])} alt={product.nome} sx={{ display: "block", width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 2 }} /> : <ProductArt kind={product.kind} variant="card" />}<Typography variant="body2" sx={{ px: .4, pt: 1, minHeight: 42, overflowWrap: "anywhere", fontWeight: 750 }}>{product.nome}</Typography><Typography variant="subtitle2" color="primary.main" sx={{ px: .4, pb: .5, fontWeight: 800 }}>R$ {(product.precoDesconto ?? product.preco).toFixed(2).replace(".", ",")}</Typography></Link>
                     <Button fullWidth size="small" color="inherit" onClick={() => removeFavorite(product.id)} sx={{ borderTop: 1, borderColor: "divider", borderRadius: 0 }}>Remover</Button>
                   </Paper>)}
@@ -402,9 +430,9 @@ export default function MinhaContaView({ initialSection = "dados" }: { initialSe
                   {reviews.map((review, index) => {
                     const product = catalogo.find((item) => item.id === review.productId);
                     if (!product) return null;
-                    return <Stack key={`${review.productId}-${index}`} direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ py: 2, alignItems: { sm: "flex-start" } }}>
-                      <Box sx={{ width: { xs: "100%", sm: 110 }, flexShrink: 0 }}><ProductArt kind={product.kind} variant="mini" /></Box>
-                      <Box sx={{ flex: 1 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary">{review.date}</Typography></Stack><Rating value={review.rating} readOnly size="small" sx={{ my: .7 }} /><Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>{review.comment}</Typography></Box>
+                    return <Stack key={`${review.productId}-${index}`} direction="row" spacing={{ xs: 1.2, sm: 2 }} sx={{ py: 2, alignItems: "flex-start", minWidth: 0 }}>
+                      <Box sx={{ width: { xs: 72, sm: 110 }, flexShrink: 0 }}><ProductArt kind={product.kind} variant="mini" /></Box>
+                      <Box sx={{ flex: 1, minWidth: 0 }}><Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{product.nome}</Typography><Typography variant="caption" color="text.secondary">{review.date}</Typography></Stack><Rating value={review.rating} readOnly size="small" sx={{ my: .7 }} /><Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7, overflowWrap: "anywhere" }}>{review.comment}</Typography></Box>
                     </Stack>;
                   })}
                 </Stack> : <Box sx={{ py: 6, px: { xs: 1.5, sm: 2 }, textAlign: "center", border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 2.75 }}><RateReviewOutlined sx={{ fontSize: 40, color: "primary.main", mb: 1 }} /><Typography variant="h6" sx={{ fontWeight: 800 }}>Você ainda não avaliou produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Suas avaliações ficam reunidas nesta área.</Typography></Box>}
