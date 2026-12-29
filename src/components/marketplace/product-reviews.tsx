@@ -34,12 +34,14 @@ export default function ProductReviews({ produto }: { produto: Product }) {
     if (!supabase) return;
     let active = true;
     void (async () => {
-      const [{ data: { user } }, { data: rows, error }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from("avaliacoes").select("comprador_id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false }),
+      const { data: { user } } = await supabase.auth.getUser();
+      const [{ data: rows, error }, { data: ownRows }] = await Promise.all([
+        supabase.from("avaliacoes_publicas").select("id,produto_id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false }),
+        user ? supabase.from("avaliacoes").select("id").eq("produto_id", produto.id).eq("comprador_id", user.id) : Promise.resolve({ data: [] }),
       ]);
       if (!active || error) return;
-      const mapped = (rows ?? []).map((row: { comprador_id: string; nota: number; comentario: string; criado_em: string }) => ({ nome: row.comprador_id === user?.id ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
+      const ownReviewIds = new Set((ownRows ?? []).map((row: { id: number }) => Number(row.id)));
+      const mapped = (rows ?? []).map((row: { id: number; nota: number; comentario: string; criado_em: string }) => ({ nome: ownReviewIds.has(Number(row.id)) ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
       setAvaliacoes(mapped);
       setQuantidade(mapped.length);
       setMedia(mapped.length ? Number((mapped.reduce((total, review) => total + review.avaliacao, 0) / mapped.length).toFixed(1)) : 0);
@@ -64,13 +66,15 @@ export default function ProductReviews({ produto }: { produto: Product }) {
       showToast("error", `Não foi possível salvar a avaliação: ${saveError.message}`);
       return;
     }
-    const { data: rows, error: readError } = await supabase.from("avaliacoes").select("comprador_id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false });
+    const { data: rows, error: readError } = await supabase.from("avaliacoes_publicas").select("id,nota,comentario,criado_em").eq("produto_id", produto.id).order("criado_em", { ascending: false });
     if (readError) {
       showToast("warning", `Avaliação salva, mas não foi possível atualizar a lista: ${readError.message}`);
     } else {
       showToast("success", "Sua avaliação foi enviada.");
     }
-    const mapped = (rows ?? []).map((row: { comprador_id: string; nota: number; comentario: string; criado_em: string }) => ({ nome: row.comprador_id === user.id ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
+      const { data: ownRows } = await supabase.from("avaliacoes").select("id").eq("produto_id", produto.id).eq("comprador_id", user.id);
+      const ownReviewIds = new Set((ownRows ?? []).map((row: { id: number }) => Number(row.id)));
+      const mapped = (rows ?? []).map((row: { id: number; nota: number; comentario: string; criado_em: string }) => ({ nome: ownReviewIds.has(Number(row.id)) ? "Você" : "Comprador", data: new Date(row.criado_em).toLocaleDateString("pt-BR"), avaliacao: Number(row.nota), comentario: row.comentario }));
     if (mapped.length) {
       setAvaliacoes(mapped);
       setQuantidade(mapped.length);

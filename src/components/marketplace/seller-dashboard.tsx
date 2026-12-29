@@ -116,7 +116,7 @@ export default function SellerDashboard() {
       localStorage.setItem(PRODUCTS_KEY, JSON.stringify(mappedProducts));
 
       const [{ data: reviewRows }, { data: requestRows }, { data: orderRows, error: orderError }] = await Promise.all([
-        supabase.from("avaliacoes").select("produto_id,nota,comentario,criado_em").order("criado_em", { ascending: false }),
+        supabase.from("avaliacoes_publicas").select("produto_id,nota,comentario,criado_em").order("criado_em", { ascending: false }),
         supabase.from("encomendas_personalizadas").select("id,codigo,nome_peca,descricao,medidas_cm,status,criado_em").order("criado_em", { ascending: false }),
         supabase.from("pedidos").select("id,codigo,status,forma_pagamento,forma_entrega,valor_total,criado_em,itens_pedido(nome_produto,cor,quantidade,preco_unitario)").order("criado_em", { ascending: false }),
       ]);

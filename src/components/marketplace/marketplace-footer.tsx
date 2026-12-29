@@ -2,6 +2,8 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import Link from "@mui/material/Link";
+import NextLink from "next/link";
 import { useThemeMode } from "@/components/theme/theme-mode-provider";
 
 export default function MarketplaceFooter() {
@@ -15,7 +17,11 @@ export default function MarketplaceFooter() {
           </Box>
           <Typography variant="body2" sx={{ fontWeight: 650, fontSize: { xs: ".68rem", sm: ".78rem" }, lineHeight: 1.35 }}>© 2026 · Impressão 3D com personalidade</Typography>
         </Stack>
-        <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: ".64rem", sm: ".72rem" }, lineHeight: 1.35 }}>Pagamento combinado presencialmente na retirada ou entrega.</Typography>
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+          <Link component={NextLink} href="/termos-de-uso" underline="hover" variant="caption">Termos de Uso</Link>
+          <Link component={NextLink} href="/privacidade" underline="hover" variant="caption">Privacidade</Link>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: ".64rem", sm: ".72rem" }, lineHeight: 1.35 }}>Pagamento combinado presencialmente na retirada ou entrega.</Typography>
+        </Stack>
       </Container>
     </Box>
   );

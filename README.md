@@ -16,7 +16,11 @@ Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas
 
 ## Estado dos dados
 
-O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil e histórico de pedidos usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado e formas de pagamento. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
+O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil, histórico de pedidos e comprovantes de aceite legal usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado, formas de pagamento, catálogo, imagens e aceites legais. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
+
+O cadastro e cada tentativa de login exigem aceite explícito dos Termos de Uso e do Aviso de Privacidade. A versão, data, conta e origem do aceite são registradas na tabela `aceites_documentos`. As páginas legais estão em `/termos-de-uso` e `/privacidade`; confirme as informações dos fornecedores, regiões de processamento e prazos de retenção antes da operação pública.
+
+O inventário inicial e a lista de controles pendentes estão em [`docs/privacidade-seguranca-controles.md`](docs/privacidade-seguranca-controles.md). A implementação técnica não equivale a certificação ISO nem substitui a validação jurídica dos documentos.
 
 O painel do vendedor é exibido para sessões com `app_metadata.tipo_perfil` igual a `vendedor` ou `admin`. O Admin pode comprar, gerenciar o catálogo compartilhado e conceder ou remover acesso de vendedor para contas existentes. Os papéis ficam em `app_metadata`, nunca no formulário de cadastro; as políticas RLS também os verificam no banco.
 

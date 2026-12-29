@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Google from "@mui/icons-material/Google";
 import LockOutlined from "@mui/icons-material/LockOutlined";
+import Link from "next/link";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import AlternateEmailRounded from "@mui/icons-material/AlternateEmailRounded";
 import Box from "@mui/material/Box";
@@ -27,6 +28,8 @@ import { useToast } from "@/components/ui/toast-provider";
 type AuthDialogProps = { open: boolean; onClose: () => void; onAuthenticated?: () => void; description?: string };
 type AuthMode = "entrar" | "cadastro";
 const REMEMBERED_EMAIL_KEY = "layerup-ultimo-email-login";
+const TERMOS_VERSION = "2026-12-29";
+const PRIVACIDADE_VERSION = "2026-12-29";
 
 export default function AuthDialog({ open, onClose, onAuthenticated, description }: AuthDialogProps) {
   const router = useRouter();
@@ -36,6 +39,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [lembrarEmail, setLembrarEmail] = useState(false);
+  const [aceitouDocumentos, setAceitouDocumentos] = useState(false);
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -69,6 +73,10 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
   const entrarComGoogle = async () => {
     limparMensagens();
+    if (!aceitouDocumentos) {
+      setErro("Leia e aceite os Termos de Uso e o Aviso de Privacidade para continuar.");
+      return;
+    }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       showToast("error", "Configure as variáveis do Supabase para ativar o login.");
@@ -77,9 +85,12 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
     setCarregando(true);
     const next = `${window.location.pathname}${window.location.search}`;
+    const redirectTo = new URL("/auth/callback", window.location.origin);
+    redirectTo.searchParams.set("next", next);
+    redirectTo.searchParams.set("aceite", `${TERMOS_VERSION}:${PRIVACIDADE_VERSION}`);
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      options: { redirectTo: redirectTo.toString() },
     });
     if (authError) {
       showToast("error", authError.message);
@@ -92,6 +103,10 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
     limparMensagens();
     if (modo === "cadastro" && senha !== confirmarSenha) {
       setErro("As senhas não coincidem.");
+      return;
+    }
+    if (!aceitouDocumentos) {
+      setErro("Leia e aceite os Termos de Uso e o Aviso de Privacidade para continuar.");
       return;
     }
 
@@ -117,7 +132,13 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
           email: email.trim(),
           password: senha,
           options: {
-            data: { nome: nome.trim(), tipo_perfil: "comprador" },
+            data: {
+              nome: nome.trim(),
+              tipo_perfil: "comprador",
+              layerup_aceite_termos: TERMOS_VERSION,
+              layerup_aceite_privacidade: PRIVACIDADE_VERSION,
+              layerup_aceite_origem: "cadastro_email",
+            },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
           },
         });
@@ -133,17 +154,32 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
     }
 
     if (modo === "cadastro" && !result.data.session) {
+      setAceitouDocumentos(false);
       showToast("success", "Conta criada. Confira seu e-mail para confirmar o cadastro.");
       return;
     }
 
+    if (modo === "entrar") {
+      const { error: consentError } = await supabase.rpc("layerup_registrar_aceite_legal", {
+        p_versao_termos: TERMOS_VERSION,
+        p_versao_privacidade: PRIVACIDADE_VERSION,
+        p_origem: "login_email",
+      });
+      if (consentError) {
+        await supabase.auth.signOut();
+        showToast("error", "Não foi possível registrar seu aceite. Tente novamente.");
+        return;
+      }
+    }
+
+    setAceitouDocumentos(false);
     onAuthenticated?.();
     onClose();
     router.refresh();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { borderRadius: 4, overflow: "hidden" } } }}>
+    <Dialog open={open} onClose={() => { setAceitouDocumentos(false); onClose(); }} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { borderRadius: 4, overflow: "hidden" } } }}>
       <Box sx={{ px: { xs: 2.5, sm: 3.5 }, pt: 3, pb: 2.2, textAlign: "center", background: (theme) => theme.palette.mode === "light" ? "linear-gradient(135deg, #f2edff, #fff)" : "linear-gradient(135deg, #302544, #1b191f)" }}>
         <Box sx={{ position: "relative", width: 200, height: 46, mx: "auto", mb: 1.2, borderRadius: 2, overflow: "hidden" }}>
           <Box component="img" src={mode === "light" ? "/LogoLayerUpPreta.png" : "/LogoLayerUp.png"} alt="LayerUp" sx={{ position: "absolute", width: 220, maxWidth: "none", height: "auto", left: -12, top: -11, mixBlendMode: mode === "light" ? "multiply" : "normal" }} />
@@ -153,7 +189,7 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
       </Box>
 
       <DialogContent sx={{ px: { xs: 2.5, sm: 3.5 }, pt: 0, pb: 3 }}>
-        <Tabs value={modo} onChange={(_, value: AuthMode) => { setModo(value); setConfirmarSenha(""); limparMensagens(); }} variant="fullWidth" sx={{ mb: 2.2, borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 48, fontWeight: 750 } }}>
+        <Tabs value={modo} onChange={(_, value: AuthMode) => { setModo(value); setAceitouDocumentos(false); setConfirmarSenha(""); limparMensagens(); }} variant="fullWidth" sx={{ mb: 2.2, borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 48, fontWeight: 750 } }}>
           <Tab value="entrar" label="Entrar" />
           <Tab value="cadastro" label="Criar conta" />
         </Tabs>
@@ -175,13 +211,19 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
             {modo === "entrar" && <FormControlLabel control={<Checkbox checked={lembrarEmail} onChange={(event) => alterarLembrarEmail(event.target.checked)} size="small" />} label="Lembrar meu e-mail" sx={{ alignSelf: "flex-start", mt: -.7, mb: -.6, "& .MuiFormControlLabel-label": { fontSize: ".875rem", color: "text.secondary" } }} />}
             <TextField label="Senha" type="password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete={modo === "entrar" ? "current-password" : "new-password"} slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth />
             {modo === "cadastro" && <TextField label="Confirmar senha" type="password" value={confirmarSenha} onChange={(event) => setConfirmarSenha(event.target.value)} autoComplete="new-password" slotProps={{ htmlInput: { minLength: 6 }, input: { startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment> } }} required fullWidth error={Boolean(erro && senha !== confirmarSenha)} helperText={erro && senha !== confirmarSenha ? "As senhas precisam ser iguais." : " "} />}
+            <FormControlLabel
+              control={<Checkbox checked={aceitouDocumentos} onChange={(event) => { setAceitouDocumentos(event.target.checked); if (event.target.checked) limparMensagens(); }} required />}
+              label={<Typography variant="body2" color="text.secondary">Li e aceito os <Link href="/termos-de-uso" target="_blank" rel="noreferrer">Termos de Uso</Link> e o <Link href="/privacidade" target="_blank" rel="noreferrer">Aviso de Privacidade</Link>.</Typography>}
+              sx={{ alignItems: "flex-start", mx: 0, "& .MuiCheckbox-root": { pt: 0 }, "& .MuiFormControlLabel-label": { lineHeight: 1.5 } }}
+            />
+            {erro && <Typography role="alert" color="error" variant="caption">{erro}</Typography>}
             <Button type="submit" fullWidth variant="contained" disabled={carregando} sx={{ minHeight: 46, borderRadius: 2.5, fontWeight: 800 }}>
               {carregando ? <CircularProgress size={22} color="inherit" /> : modo === "entrar" ? "Entrar" : "Criar minha conta"}
             </Button>
           </Stack>
         </Box>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, textAlign: "center", lineHeight: 1.5 }}>
-          Ao continuar, você poderá acompanhar seus pedidos e conversar sobre encomendas personalizadas.
+          O aceite será registrado com a versão dos documentos e a data do acesso.
         </Typography>
       </DialogContent>
     </Dialog>
