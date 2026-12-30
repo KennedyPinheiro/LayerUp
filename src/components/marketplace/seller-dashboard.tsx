@@ -533,14 +533,14 @@ export default function SellerDashboard() {
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} description="Entre com a conta principal para acessar o painel do vendedor." />
       <Dialog open={formOpen} onClose={() => { if (!savingProduct) closeProductForm(); }} fullWidth maxWidth="md" scroll="paper" slotProps={{ paper: { sx: { mx: { xs: 1.5, sm: 2 }, width: { xs: "calc(100% - 24px)", sm: "100%" }, maxHeight: "min(92dvh, 900px)", borderRadius: { xs: 2.5, sm: 2.75 }, overflow: "hidden" } } }}>
         <Box component="form" onSubmit={saveProduct}>
-          <DialogTitle component="div" sx={{ px: { xs: 2.5, sm: 3.5 }, py: { xs: 1.25, sm: 1.5 }, borderBottom: 1, borderColor: "divider", bgcolor: "action.hover" }}>
+          <DialogTitle component="div" sx={{ px: { xs: 2.5, sm: 3.5 }, pt: { xs: 1.5, sm: 1.75 }, pb: { xs: 1.75, sm: 2 }, borderBottom: 1, borderColor: "divider", bgcolor: "action.hover" }}>
             <Typography variant="overline" color="primary.main" sx={{ fontSize: ".65rem", lineHeight: 1.25, fontWeight: 800, letterSpacing: ".1em" }}>PAINEL DO VENDEDOR</Typography>
             <Typography variant="h6" sx={{ mt: .1, fontWeight: 820, letterSpacing: "-.025em", lineHeight: 1.25 }}>{editId === null ? "Cadastrar produto" : "Editar produto"}</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .3 }}>Preencha as informações da peça e escolha como ela aparece na loja.</Typography>
           </DialogTitle>
-          <DialogContent sx={{ px: { xs: 2.5, sm: 3.5 }, pt: { xs: 3.25, sm: 4 }, pb: 2.5 }}>
+          <DialogContent sx={{ px: { xs: 2.5, sm: 3.5 }, pt: { xs: 4, sm: 5 }, pb: 2.5 }}>
             <Stack spacing={1.8}>
-              <TextField label="Nome do produto" required value={nome} onChange={(event) => setNome(event.target.value)} fullWidth sx={{ mt: .5, "& .MuiOutlinedInput-input": { px: 2, py: 1.7 } }} />
+              <TextField label="Nome do produto" required value={nome} onChange={(event) => setNome(event.target.value)} fullWidth sx={{ mt: 1, "& .MuiOutlinedInput-input": { px: 2, py: 1.7 } }} />
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                 <TextField select label="Categoria" value={categoria} onChange={(event) => setCategoria(event.target.value)} fullWidth>{productCategories.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField>
                 <TextField select label="Tipo de peça" value={kind} onChange={(event) => setKind(event.target.value as Product["kind"])} fullWidth>{productKinds.map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}</TextField>
