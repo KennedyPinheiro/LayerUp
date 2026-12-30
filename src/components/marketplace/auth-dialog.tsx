@@ -32,12 +32,15 @@ const TERMOS_VERSION = "2026-12-29";
 const PRIVACIDADE_VERSION = "2026-12-29";
 
 function getSiteOrigin() {
+  // O callback OAuth precisa acompanhar o domínio real de onde o usuário iniciou
+  // o login; a variável pública pode ficar desatualizada entre aliases da Vercel.
+  if (typeof window !== "undefined") return window.location.origin;
   const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!configuredUrl) return window.location.origin;
+  if (!configuredUrl) return "https://layer-up-gamma.vercel.app";
   try {
     return new URL(configuredUrl).origin;
   } catch {
-    return window.location.origin;
+    return "https://layer-up-gamma.vercel.app";
   }
 }
 
