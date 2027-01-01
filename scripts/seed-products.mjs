@@ -46,7 +46,7 @@ if (!url || !serviceRoleKey) {
   while (!seller) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) {
-      console.error(`Não foi possível consultar as contas do Auth: ${error.message}`);
+      console.error("Não foi possível consultar as contas do Auth.");
       process.exitCode = 1;
       break;
     }
@@ -69,37 +69,32 @@ if (!url || !serviceRoleKey) {
       .in("categoria", ["Decoração", "Casa e iluminação", "Organização"])
       .neq("tipo", "luminaria_personalizada");
     if (hideError) {
-      console.error(`Falha ao retirar produtos de casa e decoração do catálogo: ${hideError.message}`);
+      console.error("Falha ao retirar produtos de casa e decoração do catálogo.");
       process.exitCode = 1;
     }
-    let inserted = 0;
-    let updated = 0;
     for (const product of products) {
       const { data: existingRows, error: lookupError } = await supabase.from("produtos").select("id").eq("nome", product.nome).limit(1);
       const existing = existingRows?.[0];
       if (lookupError) {
-        console.error(`Falha ao consultar o produto ${product.nome}: ${lookupError.message}`);
+        console.error("Falha ao consultar um produto do catálogo.");
         process.exitCode = 1;
         break;
       }
       if (existing) {
         const { error } = await supabase.from("produtos").update({ ...product, atualizado_em: new Date().toISOString() }).eq("id", existing.id);
         if (error) {
-          console.error(`Falha ao atualizar ${product.nome}: ${error.message}`);
+          console.error("Falha ao atualizar um produto do catálogo.");
           process.exitCode = 1;
           break;
         }
-        updated += 1;
       } else {
         const { error } = await supabase.from("produtos").insert({ ...product, vendedor_id: seller.id, visivel: true });
         if (error) {
-          console.error(`Falha ao cadastrar ${product.nome}: ${error.message}`);
+          console.error("Falha ao cadastrar um produto do catálogo.");
           process.exitCode = 1;
           break;
         }
-        inserted += 1;
       }
     }
-    if (!process.exitCode) console.log(`Seeder concluído: ${inserted} produtos cadastrados e ${updated} atualizados para a loja LayerUp.`);
   }
 }

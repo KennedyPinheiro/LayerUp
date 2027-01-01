@@ -33,17 +33,21 @@ function escapeHtml(value: string) {
   })[character] ?? character);
 }
 
+function jsonPrivado(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const supabase = await createSessionClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const claims = claimsData?.claims as (Record<string, unknown> & { app_metadata?: Record<string, unknown> }) | undefined;
   if (claimsError || typeof claims?.sub !== "string" || !["admin", "vendedor"].includes(String(claims.app_metadata?.tipo_perfil))) {
-    return NextResponse.json({ error: "Acesso restrito à equipe da loja." }, { status: 403 });
+    return jsonPrivado({ error: "Acesso restrito à equipe da loja." }, 403);
   }
 
   const body = await request.json().catch(() => null) as { status?: unknown } | null;
   const status = typeof body?.status === "string" ? body.status : "";
-  if (!Object.hasOwn(nomesStatus, status)) return NextResponse.json({ error: "Estado de pedido inválido." }, { status: 400 });
+  if (!Object.hasOwn(nomesStatus, status)) return jsonPrivado({ error: "Estado de pedido inválido." }, 400);
 
   const { id } = await context.params;
   const { data: order, error: orderError } = await supabase
@@ -51,14 +55,14 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     .select("id,codigo,comprador_id,status")
     .eq("id", id)
     .maybeSingle();
-  if (orderError || !order) return NextResponse.json({ error: "Pedido não encontrado ou sem acesso." }, { status: 404 });
+  if (orderError || !order) return jsonPrivado({ error: "Pedido não encontrado ou sem acesso." }, 404);
   if (!transicoes[order.status]?.includes(status)) {
-    return NextResponse.json({ error: "Esta mudança de estado não está disponível para o pedido." }, { status: 409 });
+    return jsonPrivado({ error: "Esta mudança de estado não está disponível para o pedido." }, 409);
   }
 
   const { data: updatedOrder, error: updateError } = await supabase.from("pedidos").update({ status }).eq("id", id).eq("status", order.status).select("id").maybeSingle();
-  if (updateError) return NextResponse.json({ error: updateError.message }, { status: 400 });
-  if (!updatedOrder) return NextResponse.json({ error: "O pedido mudou de estado em outra sessão. Atualize a lista e tente novamente." }, { status: 409 });
+  if (updateError) return jsonPrivado({ error: "Não foi possível atualizar o pedido." }, 500);
+  if (!updatedOrder) return jsonPrivado({ error: "O pedido mudou de estado em outra sessão. Atualize a lista e tente novamente." }, 409);
 
   try {
     const admin = createSupabaseAdminClient();
@@ -96,15 +100,14 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           }),
         });
         if (emailResponse.ok) emailEnviado = true;
-        else erroEmail = "Resend respondeu com HTTP " + emailResponse.status + ".";
+        else erroEmail = "O provedor de e-mail não confirmou o envio.";
       } else {
         erroEmail = "A conta do comprador não tem endereço de e-mail.";
       }
     }
 
-    return NextResponse.json({ ok: true, emailConfigurado: Boolean(apiKey && from), emailEnviado, erroEmail });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha ao registrar a notificação.";
-    return NextResponse.json({ ok: true, emailConfigurado: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL), emailEnviado: false, erroEmail: message });
+    return jsonPrivado({ ok: true, notificacaoSalva: true, emailConfigurado: Boolean(apiKey && from), emailEnviado, erroEmail });
+  } catch {
+    return jsonPrivado({ ok: true, notificacaoSalva: false, emailConfigurado: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL), emailEnviado: false, erroEmail: "Não foi possível confirmar o envio das notificações." });
   }
 }

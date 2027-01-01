@@ -21,7 +21,7 @@ O catálogo, avaliações, solicitações personalizadas, dados de conta, foto d
 
 O cadastro exige aceite explícito dos Termos de Uso e do Aviso de Privacidade. Os documentos abrem em modais no cadastro e no rodapé. A versão, data, conta e origem do aceite são registradas na tabela `aceites_documentos`; o login de uma conta existente não exige novo aceite. Confirme as informações dos fornecedores, regiões de processamento e prazos de retenção antes da operação pública.
 
-O inventário inicial e a lista de controles pendentes estão em [`docs/privacidade-seguranca-controles.md`](docs/privacidade-seguranca-controles.md). A implementação técnica não equivale a certificação ISO nem substitui a validação jurídica dos documentos.
+O inventário, o processo de mudanças e as pendências de privacidade/segurança estão em [`docs/privacidade-seguranca-controles.md`](docs/privacidade-seguranca-controles.md). Controlador, retenção e regiões dos fornecedores seguem pendentes. A implementação técnica não equivale a certificação ISO nem substitui a validação jurídica dos documentos.
 
 O painel do vendedor é exibido para sessões com `app_metadata.tipo_perfil` igual a `vendedor` ou `admin`. O Admin pode comprar, gerenciar o catálogo compartilhado e conceder ou remover acesso de vendedor para contas existentes. Os papéis ficam em `app_metadata`, nunca no formulário de cadastro; as políticas RLS também os verificam no banco.
 

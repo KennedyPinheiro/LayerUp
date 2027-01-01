@@ -18,6 +18,8 @@ The initial schema migration is `migrations/20261228000000_layerup_marketplace.s
 
 `migrations/20261229130000_notificacoes_pedidos.sql` creates a buyer-only notification inbox. Order state changes create an internal notification and, when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are configured, send an email through the Resend API. Verify the sender domain in Resend and keep both variables server-only.
 
+`migrations/20270101010000_aceite_legal_2027.sql` updates the accepted legal-document version to `2027-01-01` for new email and Google signups. Existing accounts keep their historical acceptance; a reacceptance flow has not been implemented. Apply this migration before deploying the matching application version.
+
 The trusted roles are stored in `app_metadata.tipo_perfil`: `admin` for the seeded administrator and `vendedor` for accounts authorized by that Admin. Never set either role in the public signup form or in `user_metadata`. After a role change, the user should sign in again so the session token contains the updated claim.
 
 ## Aplicar a migração ao projeto remoto

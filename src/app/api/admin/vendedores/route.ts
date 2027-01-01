@@ -39,8 +39,12 @@ function encontrarUsuario(users: User[], email: string) {
     ?? users.find((user) => usuarioTemEmail(user, email));
 }
 
+function jsonPrivado(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function GET() {
-  if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
+  if (!await verificarAdmin()) return jsonPrivado({ error: "Acesso restrito ao Admin LayerUp." }, 403);
   try {
     const { users } = await listarUsuarios();
     const vendedores = users
@@ -51,57 +55,54 @@ export async function GET() {
         criadoEm: user.created_at,
       }))
       .sort((a, b) => a.email.localeCompare(b.email, "pt-BR"));
-    return NextResponse.json({ vendedores });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha ao carregar vendedores.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return jsonPrivado({ vendedores });
+  } catch {
+    return jsonPrivado({ error: "Não foi possível carregar os vendedores." }, 500);
   }
 }
 
 export async function POST(request: NextRequest) {
-  if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
+  if (!await verificarAdmin()) return jsonPrivado({ error: "Acesso restrito ao Admin LayerUp." }, 403);
   try {
     const body = await request.json() as { email?: unknown };
     const email = typeof body.email === "string" ? body.email.trim() : "";
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
+      return jsonPrivado({ error: "Informe um e-mail válido." }, 400);
     }
     const { admin, users } = await listarUsuarios();
     const target = encontrarUsuario(users, email);
-    if (!target) return NextResponse.json({ error: "Não encontramos essa conta no projeto Supabase conectado. Confira o e-mail exibido na conta Google e se a pessoa já entrou no LayerUp com ele." }, { status: 404 });
+    if (!target) return jsonPrivado({ error: "Não encontramos uma conta elegível para esse e-mail." }, 404);
     if (target.app_metadata?.tipo_perfil === "admin") {
-      return NextResponse.json({ error: "Uma conta Admin não pode ser rebaixada ou cadastrada como vendedor." }, { status: 409 });
+      return jsonPrivado({ error: "Uma conta Admin não pode ser cadastrada como vendedor." }, 409);
     }
 
     const { error } = await admin.auth.admin.updateUserById(target.id, {
       app_metadata: { ...target.app_metadata, tipo_perfil: "vendedor" },
     });
     if (error) throw error;
-    return NextResponse.json({ ok: true, email: target.email ?? email, mensagem: "Acesso de vendedor concedido. A pessoa deve sair e entrar novamente para atualizar a sessão." });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Não foi possível conceder o acesso de vendedor.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return jsonPrivado({ ok: true, email: target.email ?? email, mensagem: "Acesso de vendedor concedido. A pessoa deve sair e entrar novamente para atualizar a sessão." });
+  } catch {
+    return jsonPrivado({ error: "Não foi possível conceder o acesso de vendedor." }, 500);
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!await verificarAdmin()) return NextResponse.json({ error: "Acesso restrito ao Admin LayerUp." }, { status: 403 });
+  if (!await verificarAdmin()) return jsonPrivado({ error: "Acesso restrito ao Admin LayerUp." }, 403);
   try {
     const body = await request.json() as { email?: unknown };
     const email = typeof body.email === "string" ? body.email.trim() : "";
-    if (!email) return NextResponse.json({ error: "Informe o e-mail do vendedor." }, { status: 400 });
+    if (!email) return jsonPrivado({ error: "Informe o e-mail do vendedor." }, 400);
     const { admin, users } = await listarUsuarios();
     const target = encontrarUsuario(users, email);
     if (!target || target.app_metadata?.tipo_perfil !== "vendedor") {
-      return NextResponse.json({ error: "Não encontramos esse vendedor." }, { status: 404 });
+      return jsonPrivado({ error: "Não encontramos esse vendedor." }, 404);
     }
     const { error } = await admin.auth.admin.updateUserById(target.id, {
       app_metadata: { ...target.app_metadata, tipo_perfil: "comprador" },
     });
     if (error) throw error;
-    return NextResponse.json({ ok: true, mensagem: "Acesso de vendedor removido. Os produtos continuam na loja e podem ser gerenciados por outro vendedor autorizado. A pessoa deve entrar novamente para atualizar a sessão." });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Não foi possível remover o acesso de vendedor.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return jsonPrivado({ ok: true, mensagem: "Acesso de vendedor removido. Os produtos continuam na loja e podem ser gerenciados por outro vendedor autorizado. A pessoa deve entrar novamente para atualizar a sessão." });
+  } catch {
+    return jsonPrivado({ error: "Não foi possível remover o acesso de vendedor." }, 500);
   }
 }

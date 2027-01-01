@@ -34,7 +34,7 @@ if (!url || !serviceRoleKey || !adminEmail) {
   while (!adminUser) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) {
-      console.error(`Não foi possível consultar os usuários do Auth: ${error.message}`);
+      console.error("Não foi possível consultar os usuários do Auth.");
       process.exitCode = 1;
       break;
     }
@@ -53,10 +53,8 @@ if (!url || !serviceRoleKey || !adminEmail) {
     });
 
     if (error) {
-      console.error(`Não foi possível definir o Admin: ${error.message}`);
+      console.error("Não foi possível definir o Admin.");
       process.exitCode = 1;
-    } else {
-      console.log("Admin LayerUp configurado. Encerre e inicie a sessão dessa conta para atualizar o token.");
     }
   }
 }

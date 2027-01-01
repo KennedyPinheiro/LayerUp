@@ -28,8 +28,8 @@ import LegalDocumentDialog, { type LegalDocument } from "./legal-document-dialog
 type AuthDialogProps = { open: boolean; onClose: () => void; onAuthenticated?: () => void; description?: string };
 type AuthMode = "entrar" | "cadastro";
 const REMEMBERED_EMAIL_KEY = "layerup-ultimo-email-login";
-const TERMOS_VERSION = "2026-12-29";
-const PRIVACIDADE_VERSION = "2026-12-29";
+const TERMOS_VERSION = "2027-01-01";
+const PRIVACIDADE_VERSION = "2027-01-01";
 
 function getSiteOrigin() {
   // O callback OAuth precisa acompanhar o domínio real de onde o usuário iniciou
@@ -159,9 +159,9 @@ export default function AuthDialog({ open, onClose, onAuthenticated, description
 
     setCarregando(false);
     if (result.error) {
-      const message = result.error.message.toLowerCase().includes("invalid login credentials")
+      const message = modo === "entrar"
         ? "E-mail ou senha incorretos. Confira os dados e tente novamente."
-        : result.error.message;
+        : "Não foi possível concluir o cadastro. Confira os dados e tente novamente; se já tiver uma conta, entre nela.";
       setErro("");
       showToast("error", message);
       return;

@@ -125,13 +125,12 @@ const server = createServer(async (request, response) => {
     sessions.delete(userId);
     await rm(join(sessionRoot, userId), { recursive: true, force: true });
     return json(response, 200, { status: "not_connected", qr: null, phone: null });
-  } catch (error) {
-    console.error("Falha no serviço WhatsApp:", error instanceof Error ? error.message : "erro desconhecido");
+  } catch {
     return json(response, 500, { error: "Falha ao iniciar ou encerrar a sessão do WhatsApp." });
   }
 });
 
-server.listen(port, host, () => console.log(`Serviço WhatsApp LayerUp ativo em ${host}:${port}`));
+server.listen(port, host);
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {

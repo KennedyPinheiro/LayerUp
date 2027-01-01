@@ -436,20 +436,23 @@ export default function SellerDashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
-    const result = await response.json().catch(() => ({})) as { error?: string; emailConfigurado?: boolean; emailEnviado?: boolean; erroEmail?: string | null };
+    const result = await response.json().catch(() => ({})) as { error?: string; notificacaoSalva?: boolean; emailConfigurado?: boolean; emailEnviado?: boolean; erroEmail?: string | null };
     setUpdatingOrderId(null);
     if (!response.ok) {
       showToast("error", result.error ?? "Não foi possível atualizar o pedido.");
       return;
     }
     setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status } : item));
-    showToast("success", result.emailEnviado
-      ? `Pedido ${order.codigo} atualizado e comprador notificado por e-mail.`
-      : result.erroEmail
-        ? `Pedido atualizado. A notificação interna foi salva, mas o e-mail não foi enviado: ${result.erroEmail}`
-        : !result.emailConfigurado
-          ? "Pedido atualizado e notificação interna criada. Configure Resend para habilitar os e-mails."
-        : `Pedido ${order.codigo} atualizado e notificação interna criada.`);
+    const notificationMessage = result.notificacaoSalva === false
+      ? `Pedido atualizado. ${result.erroEmail ?? "Não foi possível confirmar as notificações."}`
+      : result.emailEnviado
+        ? `Pedido ${order.codigo} atualizado e comprador notificado por e-mail.`
+        : result.erroEmail
+          ? `Pedido atualizado. A notificação interna foi salva, mas o e-mail não foi enviado: ${result.erroEmail}`
+          : !result.emailConfigurado
+            ? "Pedido atualizado e notificação interna criada. Configure Resend para habilitar os e-mails."
+            : `Pedido ${order.codigo} atualizado e notificação interna criada.`;
+    showToast(result.notificacaoSalva === false ? "error" : "success", notificationMessage);
   };
 
   const enviarMensagemPedido = async (order: StoreOrder) => {

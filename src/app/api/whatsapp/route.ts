@@ -12,9 +12,9 @@ async function authorizedUserId() {
 
 async function respond(action: "status" | "connect" | "disconnect") {
   const userId = await authorizedUserId();
-  if (!userId) return NextResponse.json({ error: "A conexão do WhatsApp está disponível apenas para Admin e vendedores." }, { status: 403 });
+  if (!userId) return NextResponse.json({ error: "A conexão do WhatsApp está disponível apenas para Admin e vendedores." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   const result = await callWhatsappService(userId, action);
-  return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function GET() {
