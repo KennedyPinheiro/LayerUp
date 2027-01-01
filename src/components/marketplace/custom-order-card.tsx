@@ -3,7 +3,7 @@
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import DesignServicesRounded from "@mui/icons-material/DesignServicesRounded";
 import TuneRounded from "@mui/icons-material/TuneRounded";
-import WhatsApp from "@mui/icons-material/WhatsApp";
+import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
@@ -35,7 +35,7 @@ export default function CustomOrderCard({ onSolicitar }: { onSolicitar: () => vo
           <Stack direction="row" useFlexGap sx={{ mt: 2.5, flexWrap: "wrap", gap: 1 }}>
             <Stack direction="row" spacing={.7} sx={{ color: "text.secondary", alignItems: "center" }}><TuneRounded sx={{ fontSize: 17 }} /><Typography variant="caption">Dimensões sujeitas à área de impressão</Typography></Stack>
             <Typography variant="caption" color="text.secondary">·</Typography>
-            <Stack direction="row" spacing={.7} sx={{ color: "text.secondary", alignItems: "center" }}><WhatsApp sx={{ fontSize: 17 }} /><Typography variant="caption">Negociação pelo chat</Typography></Stack>
+            <Stack direction="row" spacing={.7} sx={{ color: "text.secondary", alignItems: "center" }}><ChatBubbleOutlineRounded sx={{ fontSize: 17 }} /><Typography variant="caption">Conversa privada dentro da LayerUp</Typography></Stack>
           </Stack>
         </Box>
         <Button variant="contained" size="large" endIcon={<ArrowForwardRounded />} onClick={onSolicitar} sx={{ justifySelf: { md: "end" }, minWidth: { sm: 220 }, width: { xs: "100%", sm: "auto" }, px: 2.4, py: 1.2, borderRadius: 3.2 }}>Solicitar encomenda</Button>

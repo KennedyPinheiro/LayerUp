@@ -25,7 +25,7 @@ import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
 type SortMode = "relevancia" | "menor-preco" | "maior-preco" | "nome";
 const normalizar = (value: string) => value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 
-export default function SearchResultsView({ initialQuery }: { initialQuery: string }) {
+export default function SearchResultsView({ initialQuery, mode = "all", embedded = false, onCustomRequest }: { initialQuery: string; mode?: "all" | "offers" | "custom"; embedded?: boolean; onCustomRequest?: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [catalogo, setCatalogo] = useState<Product[]>(produtos);
@@ -33,6 +33,7 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
   const [precoMin, setPrecoMin] = useState("");
   const [precoMax, setPrecoMax] = useState("");
   const [ordenacao, setOrdenacao] = useState<SortMode>("relevancia");
+  const [showOfferRain, setShowOfferRain] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +44,23 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (mode !== "offers") {
+      setShowOfferRain(false);
+      return;
+    }
+    const playedKey = "layerup-ofertas-presentes-exibidos-v1";
+    try {
+      if (window.localStorage.getItem(playedKey)) return;
+      window.localStorage.setItem(playedKey, "1");
+    } catch {
+      return;
+    }
+    setShowOfferRain(true);
+    const timer = window.setTimeout(() => setShowOfferRain(false), 8600);
+    return () => window.clearTimeout(timer);
+  }, [mode]);
+
   const categorias = useMemo(() => ["Todas", ...Array.from(new Set(catalogo.map((product) => product.categoria))).sort((a, b) => a.localeCompare(b, "pt-BR"))], [catalogo]);
   const resultados = useMemo(() => {
     const terms = normalizar(query).split(/\s+/).filter(Boolean);
@@ -51,7 +69,9 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
     const filtered = catalogo.filter((product) => {
       const haystack = normalizar(`${product.nome} ${product.categoria} ${product.descricao} ${product.tag ?? ""}`);
       const price = product.precoDesconto ?? product.preco;
-      return terms.every((term) => haystack.includes(term)) && (categoria === "Todas" || product.categoria === categoria) && price >= min && price <= max;
+      const isCustom = product.categoria.toLocaleLowerCase("pt-BR").includes("personaliz") || /personaliz/i.test(product.tag ?? "") || product.kind === "luminaria_personalizada";
+      const modeMatch = mode === "all" || (mode === "offers" ? Boolean(product.precoDesconto && product.precoDesconto < product.preco) : isCustom);
+      return modeMatch && terms.every((term) => haystack.includes(term)) && (categoria === "Todas" || product.categoria === categoria) && price >= min && price <= max;
     });
     const relevance = (product: Product) => {
       const name = normalizar(product.nome);
@@ -74,15 +94,18 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
     setOrdenacao("relevancia");
   };
 
-  return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
-    <MarketplaceHeader busca={query} onBuscaChange={setQuery} catalogo={catalogo} />
-    <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: { xs: 1.2, sm: 3, md: 4, lg: 5, xl: 7 }, pt: { xs: 2, sm: 4 }, pb: { xs: 4, sm: 7 } }}>
-      <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { xs: "flex-start", sm: "flex-end" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}>
+  return <Box sx={{ minHeight: embedded ? undefined : "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
+    {!embedded && <MarketplaceHeader busca={query} onBuscaChange={setQuery} catalogo={catalogo} />}
+    {mode === "offers" && showOfferRain && <Box aria-hidden="true" sx={{ position: "fixed", zIndex: 5, pointerEvents: "none", overflow: "hidden", inset: { xs: "100px 0 0", sm: "124px 0 0" }, opacity: .33 }}>
+      {[{ left: "6%", delay: "0s", size: 24 }, { left: "16%", delay: ".45s", size: 19 }, { left: "29%", delay: ".9s", size: 26 }, { left: "43%", delay: "1.35s", size: 18 }, { left: "57%", delay: "1.8s", size: 23 }, { left: "69%", delay: "2.25s", size: 20 }, { left: "82%", delay: "2.7s", size: 27 }, { left: "93%", delay: "3.15s", size: 18 }].map((gift, index) => <Box key={index} component="span" className="layerup-gift-rain" sx={{ position: "absolute", left: gift.left, top: 0, fontSize: gift.size, opacity: .72, animationDelay: gift.delay, animationDuration: "5.2s", filter: "drop-shadow(0 2px 4px rgba(64,38,90,.14))" }}>🎁</Box>)}
+    </Box>}
+    <Container maxWidth={false} sx={{ flex: 1, width: "100%", px: embedded ? 0 : { xs: 1.2, sm: 3, md: 4, lg: 5, xl: 7 }, pt: embedded ? 0 : { xs: 2, sm: 4 }, pb: embedded ? 2 : { xs: 4, sm: 7 } }}>
+      <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { xs: "flex-start", sm: "flex-end" }, justifyContent: "space-between", gap: 1.5, mb: 3, position: "relative", zIndex: 6 }}>
         <Box>
-          <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>Busca na LayerUp</Typography>
-          <Typography component="h1" variant="h4" sx={{ fontSize: { xs: "1.65rem", sm: "2.2rem" }, fontWeight: 820, letterSpacing: "-.04em", overflowWrap: "anywhere" }}>{query.trim() ? `Resultados para “${query.trim()}”` : "Todos os produtos"}</Typography>
+          <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>{mode === "offers" ? "Descontos ativos no catálogo" : mode === "custom" ? "Produtos personalizáveis" : "Busca na LayerUp"}</Typography>
+          <Typography component="h1" variant="h4" sx={{ fontSize: { xs: "1.65rem", sm: "2.2rem" }, fontWeight: 820, letterSpacing: "-.04em", overflowWrap: "anywhere" }}>{query.trim() ? `Resultados para “${query.trim()}”` : mode === "offers" ? "Ofertas da loja" : mode === "custom" ? "Personalizados" : "Todos os produtos"}</Typography>
         </Box>
-        <Typography variant="body2" color="text.secondary">{resultados.length} {resultados.length === 1 ? "produto encontrado" : "produtos encontrados"}</Typography>
+        <Stack spacing={.55} sx={{ alignItems: { xs: "flex-start", sm: "flex-end" }, width: { xs: "100%", sm: "auto" }, position: "relative", zIndex: 6 }}>{mode === "custom" && onCustomRequest && <Button variant="contained" onClick={onCustomRequest} sx={{ flexShrink: 0 }}>Solicitar pedido</Button>}<Typography variant="body2" color="text.secondary">{resultados.length} {resultados.length === 1 ? "produto encontrado" : "produtos encontrados"}</Typography></Stack>
       </Stack>
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "240px minmax(0, 1fr)" }, alignItems: "start", gap: { xs: 2, md: 3 } }}>
@@ -131,6 +154,6 @@ export default function SearchResultsView({ initialQuery }: { initialQuery: stri
         </Box>
       </Box>
     </Container>
-    <MarketplaceFooter />
+    {!embedded && <MarketplaceFooter />}
   </Box>;
 }

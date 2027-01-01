@@ -5,6 +5,7 @@ Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas
 ## Funcionalidades atuais
 
 - Loja com busca, categorias, ofertas e produtos em destaque.
+- Páginas dedicadas `/ofertas` e `/personalizados`; solicitações personalizadas aceitam referências e arquivos 3D e abrem uma conversa privada na conta.
 - Página de produto com detalhes, galeria, seleção de cor, estoque, favoritos e avaliações.
 - Carrinho com seleção múltipla, quantidade e cor por item. A confirmação da compra mostra os itens, quantidades, valores e total; o comprador informa como pretende pagar presencialmente, e essa informação fica visível para a equipe da loja.
 - Login e criação de conta por e-mail e Google usando Supabase Auth.
@@ -16,7 +17,7 @@ Loja única responsiva para produtos impressos em 3D. O Admin autoriza as contas
 
 ## Estado dos dados
 
-O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil, histórico de pedidos e comprovantes de aceite legal usam o Supabase. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado, formas de pagamento, catálogo, imagens e aceites legais. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
+O catálogo, avaliações, solicitações personalizadas, dados de conta, foto de perfil, histórico de pedidos e comprovantes de aceite legal usam o Supabase. Anexos de encomendas ficam no bucket privado `arquivos-encomendas`; leitura usa RLS e URLs assinadas de cinco minutos. Mensagens ficam em `mensagens_encomendas` e são acessíveis ao comprador da solicitação e à equipe vendedora autorizada. O carrinho continua local até o checkout, quando a função SQL `criar_pedido` confere preços e estoque e cria um pedido para a loja, guardando também a forma de pagamento presencial escolhida. A migração inicial (`20261228000000`) já foi aplicada ao projeto remoto; migrações seguintes cobrem favoritos, perfis, fotos, acesso Admin/vendedor compartilhado, formas de pagamento, catálogo, imagens, aceites legais e o novo chat/anexos. Aplique pendências com `npx supabase db push --remote` e confira com `npx supabase migration list --remote`.
 
 O cadastro exige aceite explícito dos Termos de Uso e do Aviso de Privacidade. Os documentos abrem em modais no cadastro e no rodapé. A versão, data, conta e origem do aceite são registradas na tabela `aceites_documentos`; o login de uma conta existente não exige novo aceite. Confirme as informações dos fornecedores, regiões de processamento e prazos de retenção antes da operação pública.
 

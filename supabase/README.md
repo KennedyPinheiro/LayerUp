@@ -45,11 +45,15 @@ O comando `db push` altera o schema remoto. Rode-o somente após confirmar que o
 
 Para habilitar a aplicação Next.js, copie `.env.example` para `.env.local` e configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` com a URL e a chave publicável do projeto. `NEXT_PUBLIC_SUPABASE_ANON_KEY` também é aceita para projetos que ainda usam a chave legada. Nunca coloque uma chave `service_role` ou secret em variáveis `NEXT_PUBLIC_*`.
 
+## Anexos e conversas de encomendas
+
+Solicitações personalizadas aceitam anexos no bucket privado `arquivos-encomendas`. Os caminhos incluem o UUID do comprador e da solicitação; políticas de Storage limitam upload ao comprador e leitura às partes da solicitação. A interface entrega URLs assinadas válidas por cinco minutos. `mensagens_encomendas` usa políticas RLS equivalentes para restringir a conversa ao comprador e vendedores/admins autorizados. Essas regras isolam o acesso dentro do app; não implementam criptografia ponta a ponta.
+
 ## Estado da integração
 
 O catálogo público e o painel do vendedor leem e gravam produtos no Supabase. Avaliações, solicitações personalizadas, dados do perfil, favoritos vinculados à conta autenticada, histórico de pedidos, mensagens privadas entre comprador e loja e notificações também usam as tabelas remotas. Favoritos não são salvos para visitantes nem migrados entre contas; ao tentar favoritar como visitante, a aplicação pede login e conclui a ação após a autenticação. O carrinho fica no navegador até o checkout; nesse momento a função `criar_pedido` valida preços e estoque no banco e registra o pedido.
 
-Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; as versões `20261228000000` até `20261228060000` devem aparecer como aplicadas. O status local e remoto precisa coincidir.
+Rode `npx supabase db push --remote` para aplicar as migrações pendentes. Depois confira com `npx supabase migration list --remote`; compare todas as versões locais e remotas, inclusive `20270101000000_custom_requests_private_chat`. O status local e remoto precisa coincidir.
 
 O QR de conexão do Baileys é servido pelo processo Node.js persistente `npm run whatsapp:service`. O Next.js autentica o Admin ou vendedor e encaminha apenas as operações da sessão do próprio usuário para esse serviço por `WHATSAPP_SERVICE_URL` e `WHATSAPP_SERVICE_TOKEN`. As credenciais pareadas ficam em `WHATSAPP_SESSION_DIR`, fora do Git; use armazenamento persistente e privado na hospedagem. Admin e vendedor mantêm sessões separadas. O vínculo por QR está implementado; o envio automático de avisos de novas encomendas ainda precisa ser conectado.
 

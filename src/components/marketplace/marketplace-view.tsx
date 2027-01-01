@@ -9,14 +9,8 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import MarketplaceHeader from "./marketplace-header";
 import CustomOrderCard from "./custom-order-card";
@@ -27,7 +21,6 @@ import MarketplaceFooter from "./marketplace-footer";
 import ScrollReveal from "@/components/ui/scroll-reveal";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapearProdutoBanco, type ProdutoBanco } from "@/lib/catalog";
-import AuthDialog from "./auth-dialog";
 import { useToast } from "@/components/ui/toast-provider";
 
 const categorias = ["Todos", "Acessórios", "Colecionáveis", "Personalizados", "Natal", "Halloween", "Dia dos Namorados", "Dia das Mães", "Dia dos Pais", "Páscoa", "Aniversário", "Formatura", "Presentes"];
@@ -39,12 +32,6 @@ export default function MarketplaceView() {
   const [highlightIds, setHighlightIds] = useState<number[]>([]);
   const router = useRouter();
   const { showToast } = useToast();
-  const [modalEncomenda, setModalEncomenda] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [nomePeca, setNomePeca] = useState("");
-  const [descricaoPeca, setDescricaoPeca] = useState("");
-  const [dimensoes, setDimensoes] = useState("");
-  const [formaEntrega, setFormaEntrega] = useState("combinar");
   useEffect(() => {
     let active = true;
     try {
@@ -83,43 +70,6 @@ export default function MarketplaceView() {
     return combinaBusca && (categoria === "Todos" || produto.categoria === categoria);
   }), [busca, categoria, produtosDestaque]);
 
-  const enviarEncomenda = async () => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      showToast("error", "Configure o Supabase para enviar uma encomenda.");
-      return;
-    }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setModalEncomenda(false);
-      setAuthOpen(true);
-      return;
-    }
-    const { data: vendedorResponsavel, error: vendedorError } = await supabase.rpc("layerup_vendedor_principal_id");
-    if (vendedorError || !vendedorResponsavel) {
-      showToast("error", "A operação da loja ainda não está configurada.");
-      return;
-    }
-    const { error } = await supabase.from("encomendas_personalizadas").insert({
-      codigo: `ENC-${Date.now().toString().slice(-8)}`,
-      comprador_id: user.id,
-      vendedor_id: vendedorResponsavel,
-      nome_peca: nomePeca.trim(),
-      descricao: descricaoPeca.trim(),
-      medidas_cm: dimensoes.trim(),
-      forma_entrega: formaEntrega,
-    });
-    if (error) {
-      showToast("error", `Não foi possível enviar a solicitação: ${error.message}`);
-      return;
-    }
-    setModalEncomenda(false);
-    showToast("success", "Solicitação registrada. Ela está aguardando orçamento do vendedor.");
-    setNomePeca("");
-    setDescricaoPeca("");
-    setDimensoes("");
-  };
-
   return (
     <Box className="layerup-enter" sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", color: "text.primary" }}>
       <MarketplaceHeader busca={busca} onBuscaChange={setBusca} catalogo={catalogo} />
@@ -137,7 +87,7 @@ export default function MarketplaceView() {
             <Typography sx={{ color: "rgba(255,255,255,.72)", fontSize: { xs: ".98rem", md: "1.08rem" }, lineHeight: 1.7, maxWidth: 450 }}>Objetos impressos em 3D para deixar sua rotina mais bonita, prática e com a sua cara.</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap sx={{ pt: .3, alignItems: { xs: "stretch", sm: "flex-start" }, flexWrap: "wrap", maxWidth: { xs: 300, sm: "none" } }}>
               <Button variant="contained" color="secondary" endIcon={<ArrowForwardRounded />} onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })} sx={{ color: (theme) => theme.palette.mode === "light" ? "#281d3c" : "#fff", minHeight: 42, "&:hover": { bgcolor: "#e2d7ff", color: "#281d3c" } }}>Explorar produtos</Button>
-              <Button variant="outlined" onClick={() => setModalEncomenda(true)} sx={{ color: "#fff", minHeight: 42, borderColor: "rgba(255,255,255,.32)", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Criar peça personalizada</Button>
+              <Button variant="outlined" onClick={() => router.push("/personalizados")} sx={{ color: "#fff", minHeight: 42, borderColor: "rgba(255,255,255,.32)", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.08)" } }}>Criar peça personalizada</Button>
             </Stack>
           </Stack>
           <Box className="layerup-float" sx={{ display: { xs: "none", md: "block" }, position: "absolute", right: { md: "12%", xl: "16%" }, top: "50%", transform: "translateY(-50%) rotate(8deg)", width: { md: 145, lg: 170, xl: 190 }, height: { md: 168, lg: 198, xl: 220 }, borderRadius: "18px 18px 52px 52px", background: "linear-gradient(120deg, #dbcdfc, #9271d9 65%, #65499d)", boxShadow: "0 35px 48px rgba(0,0,0,.25), inset 12px 0 16px rgba(255,255,255,.25), inset -14px 0 16px rgba(42,26,73,.25)", "&::before": { content: '""', position: "absolute", left: "50%", top: 8, transform: "translateX(-50%)", width: "80%", height: 29, borderRadius: "50%", bgcolor: "#35254f", border: "2px solid rgba(255,255,255,.35)" }, "&::after": { content: '""', position: "absolute", left: 15, right: 15, top: 60, height: 2, bgcolor: "rgba(255,255,255,.3)", boxShadow: "0 12px rgba(255,255,255,.22), 0 24px rgba(255,255,255,.18), 0 36px rgba(255,255,255,.14), 0 48px rgba(255,255,255,.1)" } }} />
@@ -156,26 +106,10 @@ export default function MarketplaceView() {
           </Box> : <Paper variant="outlined" sx={{ p: 5, textAlign: "center", borderStyle: "dashed" }}><Typography color="text.secondary">Nenhum produto encontrado para essa busca.</Typography><Button startIcon={<RestartAltRounded />} onClick={() => { setBusca(""); setCategoria("Todos"); }} sx={{ mt: 1 }}>Limpar filtros</Button></Paper>}
         </Box>
 
-        <ScrollReveal><CustomOrderCard onSolicitar={() => setModalEncomenda(true)} /></ScrollReveal>
+        <ScrollReveal><CustomOrderCard onSolicitar={() => router.push("/personalizados")} /></ScrollReveal>
         <ScrollReveal><OrderStatusPreview /></ScrollReveal>
       </Container>
 
-      <Dialog open={modalEncomenda} onClose={() => setModalEncomenda(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 800 }}>Conte sua ideia</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>O vendedor analisa as medidas, confirma a viabilidade e combina o preço com você pelo chat.</Typography>
-          <Stack spacing={2}>
-            <TextField label="O que você gostaria de criar?" value={nomePeca} onChange={(event) => setNomePeca(event.target.value)} fullWidth />
-            <TextField label="Descreva sua ideia" value={descricaoPeca} onChange={(event) => setDescricaoPeca(event.target.value)} multiline minRows={3} fullWidth />
-            <TextField label="Medidas aproximadas (cm)" value={dimensoes} onChange={(event) => setDimensoes(event.target.value)} placeholder="Largura × profundidade × altura" fullWidth />
-            <Typography variant="body2" color="text.secondary">Sua solicitação será enviada à equipe da LayerUp.</Typography>
-            <TextField select label="Como prefere receber?" value={formaEntrega} onChange={(event) => setFormaEntrega(event.target.value)}><MenuItem value="combinar">Combinar retirada ou entrega</MenuItem><MenuItem value="retirada">Retirada presencial</MenuItem><MenuItem value="entrega">Entrega a combinar</MenuItem></TextField>
-            <Typography variant="caption" color="text.secondary">A solicitação fica aguardando análise do vendedor. O preço será definido na negociação antes da produção.</Typography>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ p: 2.5, pt: 0 }}><Button onClick={() => setModalEncomenda(false)} color="inherit">Cancelar</Button><Button variant="contained" disabled={!nomePeca.trim() || !descricaoPeca.trim()} onClick={enviarEncomenda}>Enviar solicitação</Button></DialogActions>
-      </Dialog>
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={() => { setAuthOpen(false); void enviarEncomenda(); }} description="Entre ou crie sua conta para enviar sua encomenda personalizada." />
       <MarketplaceFooter />
     </Box>
   );

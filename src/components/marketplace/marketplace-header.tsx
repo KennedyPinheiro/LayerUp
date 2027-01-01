@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AppsRounded from "@mui/icons-material/AppsRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRounded";
 import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import FavoriteBorderRounded from "@mui/icons-material/FavoriteBorderRounded";
@@ -81,6 +82,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [conversationCount, setConversationCount] = useState(0);
   const [fotoUsuario, setFotoUsuario] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSeller, setIsSeller] = useState(false);
@@ -206,6 +208,22 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
     return () => { active = false; window.clearInterval(interval); };
   }, [currentUserId]);
 
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !currentUserId) {
+      setConversationCount(0);
+      return;
+    }
+    let active = true;
+    const updateCount = async () => {
+      const { count } = await supabase.from("encomendas_personalizadas").select("id", { count: "exact", head: true }).or(`comprador_id.eq.${currentUserId},vendedor_id.eq.${currentUserId}`);
+      if (active) setConversationCount(count ?? 0);
+    };
+    void updateCount();
+    const interval = window.setInterval(() => void updateCount(), 30000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [currentUserId]);
+
   const abrirMenuUsuario = (anchor: HTMLElement) => {
     if (userMenuCloseTimer.current) clearTimeout(userMenuCloseTimer.current);
     userMenuCloseTimer.current = null;
@@ -292,6 +310,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
             {mode === "light" ? <DarkModeRounded fontSize="small" /> : <LightModeRounded fontSize="small" />}
           </IconButton>
           {nomeUsuario && <IconButton component={Link} href="/notificacoes" aria-label={unreadNotifications ? `${unreadNotifications} notificações não lidas` : "Notificações"} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}><Badge badgeContent={unreadNotifications} color="error" max={99}><NotificationsNoneRounded fontSize="small" /></Badge></IconButton>}
+          {nomeUsuario && <IconButton component={Link} href="/conversas" aria-label={conversationCount ? `${conversationCount} conversas` : "Conversas"} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}><Badge badgeContent={conversationCount} color="error" max={99}><ChatBubbleOutlineRounded fontSize="small" /></Badge></IconButton>}
           <IconButton component={Link} href="/carrinho" aria-label={`Carrinho com ${itemCount} itens`} sx={{ color: "text.primary", width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 } }}>
             <Badge badgeContent={itemCount} color="primary"><ShoppingBagOutlined fontSize="small" /></Badge>
           </IconButton>
@@ -347,8 +366,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
             <Button onClick={(event) => setCategoryAnchor(categoryMenuOpen ? null : event.currentTarget)} aria-haspopup="true" aria-expanded={categoryMenuOpen} size="small" color="inherit" startIcon={<AppsRounded fontSize="small" />} endIcon={<ExpandMoreRounded fontSize="small" sx={{ transition: "transform .18s", transform: categoryMenuOpen ? "rotate(180deg)" : "none" }} />} sx={{ flexShrink: 0, fontWeight: 750, px: { xs: .7, sm: 1.2 }, color: categoryMenuOpen ? "primary.main" : "text.primary" }}>Categorias</Button>
             <Button component={Link} href="/busca?q=" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Produtos</Button>
             {isAdmin && <Button component={Link} href="/admin" size="small" color="primary" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 }, fontWeight: 800 }}>Admin</Button>}
-            <Button component={Link} href="/#catalogo" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Ofertas</Button>
-            <Button component={Link} href="/#encomendas" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Personalizados</Button>
+            <Button component={Link} href="/ofertas" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Ofertas</Button>
+            <Button component={Link} href="/personalizados" size="small" color="inherit" sx={{ flexShrink: 0, px: { xs: .7, sm: 1.2 } }}>Personalizados</Button>
           </Box>
           <Stack direction="row" spacing={.7} sx={{ display: { xs: "none", lg: "flex" }, justifySelf: "end", flexShrink: 0, color: "text.secondary", whiteSpace: "nowrap", alignItems: "center" }}>
             <LocalShippingOutlined sx={{ fontSize: 17, color: "primary.main" }} />
@@ -382,7 +401,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
             <Typography variant="subtitle2" sx={{ mb: 1.2 , fontWeight: 800}}>{selectedCategory}</Typography>
             <Stack spacing={.4}>
               {categoriasMenu[selectedCategory].map((subcategory) => (
-                <Button key={subcategory} component={Link} href={subcategory === "Encomendas personalizadas" ? "/#encomendas" : "/#catalogo"} onClick={closeCategoryMenu} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", textAlign: "left", px: 1.2, minHeight: 40, borderRadius: 2, fontSize: { xs: ".76rem", sm: ".86rem" }, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}>
+                <Button key={subcategory} component={Link} href={subcategory === "Encomendas personalizadas" ? "/personalizados" : selectedCategory === "Personalizados" ? "/personalizados" : "/busca?q=" + encodeURIComponent(subcategory)} onClick={closeCategoryMenu} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", textAlign: "left", px: 1.2, minHeight: 40, borderRadius: 2, fontSize: { xs: ".76rem", sm: ".86rem" }, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}>
                   {subcategory}
                 </Button>
               ))}
@@ -414,8 +433,8 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
 
           <Stack spacing={.4} sx={{ mt: 1.5 }}>
             <Button component={Link} href="/busca?q=" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<SearchRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Todos os produtos</Button>
-            <Button component={Link} href="/#catalogo" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Ofertas</Button>
-            <Button component={Link} href="/#encomendas" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<AppsRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Peças personalizadas</Button>
+            <Button component={Link} href="/ofertas" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<StorefrontOutlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Ofertas</Button>
+            <Button component={Link} href="/personalizados" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<AppsRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Peças personalizadas</Button>
             {nomeUsuario && <Button component={Link} href="/minhas-compras" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<Inventory2Outlined />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Minhas compras</Button>}
             {nomeUsuario && <Button component={Link} href="/notificacoes" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<Badge badgeContent={unreadNotifications} color="error" max={99}><NotificationsNoneRounded fontSize="small" /></Badge>} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Notificações</Button>}
             {nomeUsuario && <Button component={Link} href="/favoritos" onClick={() => setMobileMenuOpen(false)} color="inherit" startIcon={<FavoriteBorderRounded />} sx={{ justifyContent: "flex-start", minHeight: 46, px: 1.4, borderRadius: 2 }}>Favoritos</Button>}
@@ -426,7 +445,7 @@ export default function MarketplaceHeader({ busca, onBuscaChange, catalogo, busc
           <Typography variant="overline" color="text.secondary" sx={{ mt: 2, mb: .5, px: 1.4, fontWeight: 800, letterSpacing: ".1em" }}>Categorias</Typography>
           <Box sx={{ minHeight: 0, flex: 1, overflowY: "auto", mx: -.5, px: .5 }}>
             <Stack spacing={.2}>
-              {(Object.keys(categoriasMenu) as Array<keyof typeof categoriasMenu>).map((category) => <Button key={category} component={Link} href={`/busca?q=${encodeURIComponent(category)}`} onClick={() => setMobileMenuOpen(false)} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", minHeight: 42, px: 1.4, borderRadius: 2, fontSize: ".9rem" }}>{category}</Button>)}
+              {(Object.keys(categoriasMenu) as Array<keyof typeof categoriasMenu>).map((category) => <Button key={category} component={Link} href={category === "Personalizados" ? "/personalizados" : `/busca?q=${encodeURIComponent(category)}`} onClick={() => setMobileMenuOpen(false)} color="inherit" endIcon={<ChevronRightRounded />} sx={{ justifyContent: "space-between", minHeight: 42, px: 1.4, borderRadius: 2, fontSize: ".9rem" }}>{category}</Button>)}
             </Stack>
           </Box>
 

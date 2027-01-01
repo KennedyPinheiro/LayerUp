@@ -51,7 +51,8 @@ import { useToast } from "@/components/ui/toast-provider";
 
 type ManagedProduct = Product & { quantidade: number; cores: string[]; visivel: boolean };
 type ReviewRecord = { productId: number; rating: number; comment: string; date?: string; variante?: string | null };
-type CustomRequest = { id: string; nome: string; descricao: string; dimensoes: string; data: string; status: string };
+type CustomRequest = { id: string; codigo: string; compradorId: string; nome: string; descricao: string; dimensoes: string; data: string; status: string };
+type CustomMessage = { id: number; encomenda_id: string; remetente_id: string; mensagem: string; criado_em: string };
 type StoreOrder = { id: string; codigo: string; status: string; forma_pagamento: string; forma_entrega: string; valor_total: number; criado_em: string; itens_pedido: { nome_produto: string; cor: string; quantidade: number; preco_unitario: number }[] };
 type OrderMessage = { id: number; pedido_id: string; remetente_id: string; mensagem: string; criado_em: string };
 type SellerUser = { id: string; email?: string; app_metadata?: Record<string, unknown> };
@@ -81,6 +82,10 @@ export default function SellerDashboard() {
   const [managedProducts, setManagedProducts] = useState<ManagedProduct[]>([]);
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [requests, setRequests] = useState<CustomRequest[]>([]);
+  const [customMessages, setCustomMessages] = useState<Record<string, CustomMessage[]>>({});
+  const [customFiles, setCustomFiles] = useState<Record<string, Array<{ name: string; url: string }>>>({});
+  const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
+  const [sendingCustomId, setSendingCustomId] = useState<string | null>(null);
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [orderMessages, setOrderMessages] = useState<Record<string, OrderMessage[]>>({});
   const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>({});
@@ -139,7 +144,7 @@ export default function SellerDashboard() {
 
       const [{ data: reviewRows }, { data: requestRows }, { data: orderRows, error: orderError }] = await Promise.all([
         supabase.from("avaliacoes_publicas").select("produto_id,nota,comentario,variante,criado_em").order("criado_em", { ascending: false }),
-        supabase.from("encomendas_personalizadas").select("id,codigo,nome_peca,descricao,medidas_cm,status,criado_em").order("criado_em", { ascending: false }),
+        supabase.from("encomendas_personalizadas").select("id,codigo,comprador_id,nome_peca,descricao,medidas_cm,status,criado_em").order("criado_em", { ascending: false }),
         supabase.from("pedidos").select("id,codigo,status,forma_pagamento,forma_entrega,valor_total,criado_em,itens_pedido(nome_produto,cor,quantidade,preco_unitario)").order("criado_em", { ascending: false }),
       ]);
       if (!active) return;
@@ -156,11 +161,60 @@ export default function SellerDashboard() {
         return grouped;
       }, {}));
       setReviews((reviewRows ?? []).map((review: { produto_id: number; nota: number; comentario: string; variante?: string | null; criado_em: string }) => ({ productId: Number(review.produto_id), rating: Number(review.nota), comment: review.comentario, variante: review.variante ?? null, date: new Date(review.criado_em).toLocaleDateString("pt-BR") })));
-      setRequests((requestRows ?? []).map((request: { id: string; codigo: string; nome_peca: string; descricao: string; medidas_cm: string; status: string; criado_em: string }) => ({ id: request.id, nome: request.nome_peca, descricao: request.descricao, dimensoes: request.medidas_cm, data: new Date(request.criado_em).toLocaleDateString("pt-BR"), status: request.status })));
+      const customRequests = (requestRows ?? []) as Array<{ id: string; codigo: string; comprador_id: string; nome_peca: string; descricao: string; medidas_cm: string; status: string; criado_em: string }>;
+      setRequests(customRequests.map((request) => ({ id: request.id, codigo: request.codigo, compradorId: request.comprador_id, nome: request.nome_peca, descricao: request.descricao, dimensoes: request.medidas_cm, data: new Date(request.criado_em).toLocaleDateString("pt-BR"), status: request.status })));
+      const requestFiles = await Promise.all(customRequests.map(async (request) => {
+        const folder = `${request.comprador_id}/${request.id}`;
+        const { data: files } = await supabase.storage.from("arquivos-encomendas").list(folder);
+        const links = await Promise.all((files ?? []).map(async (file) => {
+          const { data: signed } = await supabase.storage.from("arquivos-encomendas").createSignedUrl(`${folder}/${file.name}`, 300);
+          return signed?.signedUrl ? { name: file.name.replace(/^\d+-/, ""), url: signed.signedUrl } : null;
+        }));
+        return [request.id, links.filter((file): file is { name: string; url: string } => Boolean(file))] as const;
+      }));
+      if (!active) return;
+      setCustomFiles(Object.fromEntries(requestFiles));
+      const requestIds = (requestRows ?? []).map((request: { id: string }) => request.id);
+      const { data: customMessageRows, error: customMessageError } = requestIds.length
+        ? await supabase.from("mensagens_encomendas").select("id,encomenda_id,remetente_id,mensagem,criado_em").in("encomenda_id", requestIds).order("criado_em", { ascending: true })
+        : { data: [], error: null };
+      if (!active) return;
+      if (customMessageError) showToast("error", `Não foi possível carregar as conversas: ${customMessageError.message}`);
+      setCustomMessages((customMessageRows ?? []).reduce((grouped: Record<string, CustomMessage[]>, message: CustomMessage) => {
+        grouped[message.encomenda_id] = [...(grouped[message.encomenda_id] ?? []), message];
+        return grouped;
+      }, {}));
     };
     void carregarPainel();
     return () => { active = false; };
   }, [sellerAllowed, user?.id, showToast]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const ids = requests.map((request) => request.id);
+    if (!sellerAllowed || !supabase || ids.length === 0) return;
+    const refreshCustomMessages = async () => {
+      const { data } = await supabase.from("mensagens_encomendas").select("id,encomenda_id,remetente_id,mensagem,criado_em").in("encomenda_id", ids).order("criado_em", { ascending: true });
+      setCustomMessages((data ?? []).reduce((grouped: Record<string, CustomMessage[]>, message: CustomMessage) => {
+        grouped[message.encomenda_id] = [...(grouped[message.encomenda_id] ?? []), message];
+        return grouped;
+      }, {}));
+    };
+    const channel = supabase.channel("seller-custom-request-messages").on("postgres_changes", { event: "*", schema: "public", table: "mensagens_encomendas" }, () => void refreshCustomMessages()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [requests, sellerAllowed]);
+
+  const sendCustomMessage = async (requestId: string) => {
+    const mensagem = (customDrafts[requestId] ?? "").trim();
+    const supabase = getSupabaseBrowserClient();
+    if (!mensagem || !supabase || !user?.id) return;
+    setSendingCustomId(requestId);
+    const { data, error } = await supabase.from("mensagens_encomendas").insert({ encomenda_id: requestId, remetente_id: user.id, mensagem }).select("id,encomenda_id,remetente_id,mensagem,criado_em").single();
+    setSendingCustomId(null);
+    if (error) { showToast("error", `Não foi possível enviar: ${error.message}`); return; }
+    setCustomMessages((current) => ({ ...current, [requestId]: [...(current[requestId] ?? []), data as CustomMessage] }));
+    setCustomDrafts((current) => ({ ...current, [requestId]: "" }));
+  };
 
   useEffect(() => {
     try {
@@ -526,7 +580,7 @@ export default function SellerDashboard() {
 
           {panel === "avaliacoes" && <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: { xs: 2.25, sm: 2.5 } }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Avaliações dos produtos</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Comentários enviados pelos compradores.</Typography>{reviews.length ? <Stack divider={<Divider flexItem />}>{reviews.map((review, index) => <Box key={`${review.productId}-${index}`} sx={{ py: 1.8 }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography variant="subtitle2" sx={{ minWidth: 0, fontWeight: 800, overflowWrap: "anywhere" }}>{productNames.get(review.productId) ?? "Produto removido"}</Typography><Rating value={review.rating} readOnly size="small" /></Stack>{review.variante && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .4 }}>{review.variante}</Typography>}<Typography variant="body2" color="text.secondary" sx={{ mt: .7, overflowWrap: "anywhere" }}>{review.comment}</Typography><Typography variant="caption" color="text.secondary">{review.date ?? "Avaliação recebida"}</Typography></Box>)}</Stack> : <Alert severity="info">As avaliações recebidas aparecerão aqui.</Alert>}</Paper>}
 
-          {panel === "encomendas" && <Stack spacing={2}><WhatsappConnectionCard /><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Solicitações personalizadas</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Acompanhe as ideias enviadas pelos compradores e responda com orçamento.</Typography>{requests.length ? <Stack spacing={1.2}>{requests.map((request) => <Paper key={request.id} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, bgcolor: "background.default" }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography sx={{ fontWeight: 800 }}>{request.nome}</Typography><Chip size="small" color="primary" label={request.status?.replaceAll("_", " ") ?? "aguardando orçamento"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{request.descricao}</Typography><Typography variant="caption" color="text.secondary">Medidas: {request.dimensoes || "não informadas"} · {request.data}</Typography></Paper>)}</Stack> : <Alert severity="info" sx={{ borderRadius: 3 }}>Quando um comprador solicitar uma peça personalizada, ela aparecerá aqui.</Alert>}</Paper></Stack>}
+          {panel === "encomendas" && <Stack spacing={2}><WhatsappConnectionCard /><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: { xs: 3, sm: 3.5 } }}><Typography variant="h6" sx={{ fontWeight: 800 }}>Solicitações personalizadas</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 2 }}>Acompanhe as ideias enviadas e converse com o comprador no espaço privado da solicitação.</Typography>{requests.length ? <Stack spacing={1.2}>{requests.map((request) => <Paper key={request.id} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, bgcolor: "background.default" }}><Stack direction="row" sx={{ justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}><Typography sx={{ fontWeight: 800 }}>{request.nome} · {request.codigo}</Typography><Chip size="small" color="primary" label={request.status?.replaceAll("_", " ") ?? "aguardando orçamento"} /></Stack><Typography variant="body2" color="text.secondary" sx={{ mt: .7 }}>{request.descricao}</Typography><Typography variant="caption" color="text.secondary">Medidas: {request.dimensoes || "não informadas"} · {request.data}</Typography>{(customFiles[request.id] ?? []).length > 0 && <Stack direction="row" useFlexGap sx={{ gap: .7, flexWrap: "wrap", mt: 1 }}>{customFiles[request.id].map((file) => <Button key={file.url} component="a" href={file.url} target="_blank" rel="noreferrer" size="small" variant="outlined">{file.name}</Button>)}</Stack>}<Stack spacing={.8} sx={{ mt: 1.5, maxHeight: 220, overflow: "auto" }}>{(customMessages[request.id] ?? []).map((message) => <Paper key={message.id} variant="outlined" sx={{ p: 1, alignSelf: message.remetente_id === user?.id ? "flex-end" : "flex-start", maxWidth: "90%" }}><Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{message.mensagem}</Typography><Typography variant="caption" color="text.secondary">{new Date(message.criado_em).toLocaleString("pt-BR")}</Typography></Paper>)}</Stack><Stack direction="row" spacing={1} sx={{ mt: 1 }}><TextField size="small" fullWidth value={customDrafts[request.id] ?? ""} onChange={(event) => setCustomDrafts((current) => ({ ...current, [request.id]: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendCustomMessage(request.id); } }} placeholder="Responder ao comprador" inputProps={{ maxLength: 2000 }} /><Button variant="contained" aria-label="Enviar resposta" disabled={sendingCustomId === request.id || !(customDrafts[request.id] ?? "").trim()} onClick={() => void sendCustomMessage(request.id)}><SendRounded /></Button></Stack></Paper>)}</Stack> : <Alert severity="info" sx={{ borderRadius: 3 }}>Quando um comprador solicitar uma peça personalizada, ela aparecerá aqui.</Alert>}</Paper></Stack>}
         </>}
       </Container>
       <MarketplaceFooter />
